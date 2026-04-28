@@ -129,7 +129,6 @@ export async function createOrder(
 
     const supabase = await createClient();
 
-    // Prepare order data with default values
     const orderData = {
       client_id: validated.data.client_id,
       weight_id: validated.data.weight_id,
@@ -147,49 +146,18 @@ export async function createOrder(
       production_status: validated.data.production_status || "PENDING",
     };
 
-    // Call RPC function to create order with inventory validation
-    const { data, error } = await supabase.rpc(
-      "create_order_validating_inventory",
-      {
-        p_client_id: orderData.client_id,
-        p_weight_id: orderData.weight_id,
-        p_bag_type_id: orderData.bag_type_id,
-        p_oic: orderData.oic,
-        p_quantity: orderData.quantity,
-        p_order_date: orderData.order_date,
-        p_delivery_date: orderData.delivery_date,
-        p_is_billed: orderData.is_billed,
-        p_billed_nf: orderData.billed_nf,
-        p_email: orderData.email,
-        p_notes: orderData.notes,
-        p_artwork_url: orderData.artwork_url,
-        p_production_photo_url: orderData.production_photo_url,
-        p_production_status: orderData.production_status,
-      },
-    );
+    const { data, error } = await supabase
+      .from("orders")
+      .insert(orderData)
+      .select()
+      .single();
 
     if (error) {
       return { success: false, error: error.message };
     }
 
-    // If RPC returns the order ID, fetch the full order
-    if (data) {
-      const { data: orderData, error: fetchError } = await supabase
-        .from("orders")
-        .select("*")
-        .eq("id", data)
-        .single();
-
-      if (fetchError) {
-        return { success: false, error: fetchError.message };
-      }
-
-      revalidatePath("/");
-      return { success: true, data: orderData };
-    }
-
     revalidatePath("/");
-    return { success: true, data: data as Order };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,

@@ -34,13 +34,18 @@ export async function updateBillingStatus(
     const supabase = await createClient();
 
     // Prepare update data
-    const updateData: Partial<Pick<Order, "is_billed" | "billed_nf">> = {
+    const updateData: Partial<
+      Pick<Order, "is_billed" | "billed_nf" | "billed_at">
+    > = {
       is_billed,
+      billed_at: is_billed ? new Date().toISOString() : null,
     };
 
     // Include billed_nf if provided
     if (billed_nf !== undefined) {
       updateData.billed_nf = billed_nf;
+    } else if (!is_billed) {
+      updateData.billed_nf = null;
     }
 
     // Update all orders in the provided IDs
@@ -76,6 +81,9 @@ export async function markOrdersAsBilled(
     if (orderIds.length === 0) {
       return { success: false, error: "At least one order ID is required" };
     }
+    if (!invoiceNumber.trim()) {
+      return { success: false, error: "Número da NF é obrigatório" };
+    }
 
     const supabase = await createClient();
 
@@ -83,7 +91,8 @@ export async function markOrdersAsBilled(
       .from("orders")
       .update({
         is_billed: true,
-        billed_nf: invoiceNumber,
+        billed_nf: invoiceNumber.trim(),
+        billed_at: new Date().toISOString(),
       })
       .in("id", orderIds)
       .select();
@@ -121,6 +130,7 @@ export async function markOrdersAsUnbilled(
       .update({
         is_billed: false,
         billed_nf: null,
+        billed_at: null,
       })
       .in("id", orderIds)
       .select();
