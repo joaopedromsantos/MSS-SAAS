@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { Plus, TrendingUp, TrendingDown, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
