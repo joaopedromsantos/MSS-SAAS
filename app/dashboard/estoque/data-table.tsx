@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { DateRange } from "react-day-picker";
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,9 @@ import {
 import {
   ColumnDef,
   ColumnFiltersState,
+  FilterFn,
+  Row,
+  RowSelectionState,
   SortingState,
   VisibilityState,
   flexRender,
@@ -37,6 +41,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 
 export interface FilterOption {
   value: string;
@@ -50,10 +55,47 @@ export interface FilterConfig {
   options: FilterOption[];
 }
 
+export interface DateFilterConfig {
+  columnId: string;
+  placeholder?: string;
+}
+
+export const dateRangeFilterFn: FilterFn<unknown> = (
+  row: Row<unknown>,
+  columnId: string,
+  filterValue: unknown,
+) => {
+  if (!filterValue || typeof filterValue !== "object") return true;
+  const { from, to } = filterValue as DateRange;
+  if (!from && !to) return true;
+
+  const raw = row.getValue<string | null | undefined>(columnId);
+  if (!raw) return false;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return false;
+
+  const ts = date.getTime();
+  if (from) {
+    const startTs = new Date(from);
+    startTs.setHours(0, 0, 0, 0);
+    if (ts < startTs.getTime()) return false;
+  }
+  if (to) {
+    const endTs = new Date(to);
+    endTs.setHours(23, 59, 59, 999);
+    if (ts > endTs.getTime()) return false;
+  }
+  return true;
+};
+
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   filters?: FilterConfig[];
+  dateFilter?: DateFilterConfig;
+  enableRowSelection?: boolean;
+  getRowId?: (row: TData, index: number) => string;
+  onSelectionChange?: (selectedRows: TData[]) => void;
 }
 
 const ALL_VALUE = "__all__";
@@ -62,14 +104,32 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   filters,
+  dateFilter,
+  enableRowSelection = false,
+  getRowId,
+  onSelectionChange,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+
+  const tableColumns = useMemo<ColumnDef<TData, TValue>[]>(() => {
+    if (!dateFilter) return columns;
+    return columns.map((col) => {
+      const colId =
+        (col as { id?: string }).id ??
+        (col as { accessorKey?: string }).accessorKey;
+      if (colId === dateFilter.columnId) {
+        return { ...col, filterFn: dateRangeFilterFn as FilterFn<TData> };
+      }
+      return col;
+    });
+  }, [columns, dateFilter]);
 
   const table = useReactTable({
     data,
-    columns,
+    columns: tableColumns,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -77,35 +137,65 @@ export function DataTable<TData, TValue>({
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
-    state: { sorting, columnFilters, columnVisibility },
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection,
+    getRowId,
+    state: { sorting, columnFilters, columnVisibility, rowSelection },
     initialState: { pagination: { pageSize: 10 } },
   });
 
-  const activeFilterCount = columnFilters.length;
+  useEffect(() => {
+    if (!onSelectionChange) return;
+    onSelectionChange(table.getSelectedRowModel().rows.map((r) => r.original));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowSelection, data]);
 
-  const handleFilterChange = (columnId: string, value: string) => {
+  const dateFilterValue = dateFilter
+    ? (table
+        .getColumn(dateFilter.columnId)
+        ?.getFilterValue() as DateRange | undefined)
+    : undefined;
+
+  const dropdownFilterCount = columnFilters.filter(
+    (f) => f.id !== dateFilter?.columnId,
+  ).length;
+
+  function handleFilterChange(columnId: string, value: string) {
     if (value === ALL_VALUE) {
       table.getColumn(columnId)?.setFilterValue(undefined);
     } else {
       table.getColumn(columnId)?.setFilterValue(value);
     }
-  };
+  }
 
-  const clearAllFilters = () => {
-    setColumnFilters([]);
-  };
+  function clearDropdownFilters() {
+    setColumnFilters((prev) =>
+      prev.filter((f) => f.id === dateFilter?.columnId),
+    );
+  }
 
-  const getFilterValue = (columnId: string): string => {
+  function getFilterValue(columnId: string): string {
     const current = table.getColumn(columnId)?.getFilterValue();
     return typeof current === "string" ? current : ALL_VALUE;
-  };
+  }
 
   return (
     <div className="space-y-4 w-full">
-      {/* Column Filters */}
-      {filters && filters.length > 0 && (
+      {(dateFilter || (filters && filters.length > 0)) && (
         <div className="flex flex-wrap items-center gap-2">
-          {filters.map((filter) => (
+          {dateFilter && (
+            <DateRangePicker
+              value={dateFilterValue}
+              placeholder={dateFilter.placeholder ?? "Filtrar por data"}
+              onChange={(range) =>
+                table
+                  .getColumn(dateFilter.columnId)
+                  ?.setFilterValue(range ?? undefined)
+              }
+            />
+          )}
+
+          {filters?.map((filter) => (
             <div key={filter.columnId} className="flex items-center gap-1.5">
               <span className="text-xs text-muted-foreground whitespace-nowrap">
                 {filter.label}:
@@ -133,15 +223,15 @@ export function DataTable<TData, TValue>({
             </div>
           ))}
 
-          {activeFilterCount > 0 && (
+          {dropdownFilterCount > 0 && (
             <Button
               variant="ghost"
               size="sm"
-              onClick={clearAllFilters}
+              onClick={clearDropdownFilters}
               className="h-8 text-muted-foreground hover:text-foreground gap-1"
             >
               <X className="h-3.5 w-3.5" />
-              Limpar ({activeFilterCount})
+              Limpar ({dropdownFilterCount})
             </Button>
           )}
         </div>
@@ -168,7 +258,10 @@ export function DataTable<TData, TValue>({
           <TableBody>
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() ? "selected" : undefined}
+                >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
                       {flexRender(
@@ -182,7 +275,7 @@ export function DataTable<TData, TValue>({
             ) : (
               <TableRow>
                 <TableCell
-                  colSpan={columns.length}
+                  colSpan={tableColumns.length}
                   className="h-24 text-center"
                 >
                   Nenhum resultado encontrado.
@@ -194,7 +287,7 @@ export function DataTable<TData, TValue>({
       </div>
 
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between px-2">
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center gap-3">
           <p className="text-xs md:text-sm font-medium text-muted-foreground">
             Linhas
           </p>
@@ -213,6 +306,11 @@ export function DataTable<TData, TValue>({
               ))}
             </SelectContent>
           </Select>
+          {enableRowSelection && (
+            <span className="text-xs text-muted-foreground">
+              {table.getSelectedRowModel().rows.length} selecionado(s)
+            </span>
+          )}
         </div>
 
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:space-x-6 lg:space-x-8">

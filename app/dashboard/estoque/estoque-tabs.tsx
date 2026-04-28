@@ -136,6 +136,7 @@ export function EstoqueTabs({
           columns={movementColumns}
           data={movements}
           filters={movementsFilters}
+          dateFilter={{ columnId: "movement_date", placeholder: "Filtrar por data" }}
         />
       )}
     </div>

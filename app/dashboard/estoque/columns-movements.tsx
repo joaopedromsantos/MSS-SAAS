@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontal, Pencil, Trash, ArrowUpDown } from "lucide-react";
+import { Eye, MoreHorizontal, Pencil, Trash, ArrowUpDown } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -45,6 +45,57 @@ export type LookupData = {
   bagTypes: { id: string; name: string }[];
 };
 
+function MovementViewModal({ movement }: { movement: MovementWithDetails }) {
+  const type = movement.type;
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <div>
+        <dt className="text-muted-foreground text-xs">Data</dt>
+        <dd className="font-medium">
+          {new Date(movement.movement_date).toLocaleDateString("pt-PT")}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground text-xs">Tipo</dt>
+        <dd>
+          <Badge
+            variant="outline"
+            className={
+              type === "IN"
+                ? "border-green-500 bg-green-50 text-green-700 font-medium"
+                : "border-red-400 bg-red-50 text-red-700 font-medium"
+            }
+          >
+            {type === "IN" ? "Entrada" : "Saída"}
+          </Badge>
+        </dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground text-xs">Cliente</dt>
+        <dd className="font-medium">{movement.client?.name ?? "—"}</dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground text-xs">Quantidade</dt>
+        <dd className="font-medium">
+          {(movement.quantity ?? 0).toLocaleString("pt-BR")}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground text-xs">Peso (kg)</dt>
+        <dd className="font-medium">{movement.weight?.name ?? "—"}</dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground text-xs">Tipo de Saca</dt>
+        <dd className="font-medium">{movement.bag_type?.name ?? "—"}</dd>
+      </div>
+      <div className="col-span-2">
+        <dt className="text-muted-foreground text-xs">NF</dt>
+        <dd className="font-medium">{movement.invoice ?? "—"}</dd>
+      </div>
+    </dl>
+  );
+}
+
 const MovementActions = ({
   movement,
   lookup,
@@ -53,6 +104,7 @@ const MovementActions = ({
   lookup: LookupData;
 }) => {
   const router = useRouter();
+  const [isViewOpen, setIsViewOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -81,6 +133,10 @@ const MovementActions = ({
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>Ações</DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => setIsViewOpen(true)}>
+            <Eye className="mr-2 h-4 w-4" />
+            Ver detalhes
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setIsEditOpen(true)}>
             <Pencil className="mr-2 h-4 w-4" />
             Editar
@@ -91,6 +147,15 @@ const MovementActions = ({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Detalhes da Movimentação</DialogTitle>
+          </DialogHeader>
+          <MovementViewModal movement={movement} />
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent>

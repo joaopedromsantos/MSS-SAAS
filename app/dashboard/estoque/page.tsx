@@ -7,44 +7,34 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { connection } from "next/server";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { MovementForm } from "./movement-form";
 import { EstoqueTabs } from "./estoque-tabs";
 import type { ConsolidatedInventory } from "@/types/database";
 import type { MovementWithDetails } from "./columns-movements";
+import { unstable_noStore as noStore } from "next/cache";
 
 export default async function EstoquePage() {
-  await connection();
+  noStore();
   const supabase = await createClient();
 
-  const [
-    consolidatedRes,
-    movementsRes,
-    clientsRes,
-    weightsRes,
-    bagTypesRes,
-  ] = await Promise.all([
-    supabase
-      .from("consolidated_inventory")
-      .select("*")
-      .order("client_name", { ascending: true }),
-    supabase
-      .from("inventory_movements")
-      .select(
-        `*, client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
-      )
-      .order("movement_date", { ascending: false }),
-    supabase.from("clients").select("id, name").order("name"),
-    supabase.from("weights").select("id, name").order("name"),
-    supabase.from("bag_types").select("id, name").order("name"),
-  ]);
+  const [consolidatedRes, movementsRes, clientsRes, weightsRes, bagTypesRes] =
+    await Promise.all([
+      supabase
+        .from("consolidated_inventory")
+        .select("*")
+        .order("client_name", { ascending: true }),
+      supabase
+        .from("inventory_movements")
+        .select(
+          `*, client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
+        )
+        .order("movement_date", { ascending: false }),
+      supabase.from("clients").select("id, name").order("name"),
+      supabase.from("weights").select("id, name").order("name"),
+      supabase.from("bag_types").select("id, name").order("name"),
+    ]);
 
   const consolidated = (consolidatedRes.data ?? []) as ConsolidatedInventory[];
   const movements = (movementsRes.data ?? []) as MovementWithDetails[];
