@@ -58,6 +58,7 @@ export interface Order {
   delivery_date: string | null; // ISO timestamp
   is_billed: boolean;
   billed_nf: string | null;
+  billed_at: string | null; // ISO timestamp — quando foi cobrado
   email: string | null;
   notes: string | null;
   artwork_url: string | null;
