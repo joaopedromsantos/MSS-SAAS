@@ -20,16 +20,16 @@ export type UpdateClientInput = z.infer<typeof updateClientSchema>;
 // Weight schemas
 export const createWeightSchema = z.object({
   name: z
-    .union([z.string(), z.number()])
-    .transform((val) => String(val))
-    .refine((val) => /^\d+$/.test(val), "Weight must be a number"),
+    .string()
+    .min(1, "Weight is required")
+    .regex(/^\d+$/, "Weight must be a number"),
 });
 
 export const updateWeightSchema = z.object({
   name: z
-    .union([z.string(), z.number()])
-    .transform((val) => String(val))
-    .refine((val) => /^\d+$/.test(val), "Weight must be a number"),
+    .string()
+    .min(1, "Weight is required")
+    .regex(/^\d+$/, "Weight must be a number"),
 });
 
 export type CreateWeightInput = z.infer<typeof createWeightSchema>;
