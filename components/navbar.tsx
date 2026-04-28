@@ -3,7 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Menu, X, Settings, LogOut, User, Package } from "lucide-react";
+import {
+  Menu,
+  X,
+  Settings,
+  LogOut,
+  User,
+  Package,
+  ClipboardList,
+  DollarSign,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,7 +32,7 @@ export function Navbar() {
   };
 
   const handleLogout = async () => {
-    const supabase = await createSupabaseClient();
+    const supabase = createSupabaseClient();
     await supabase.auth.signOut();
     router.push("/auth/login");
   };
@@ -57,6 +66,22 @@ export function Navbar() {
             >
               <Package size={18} />
               Estoque
+            </Link>
+
+            <Link
+              href="/dashboard/pedidos"
+              className="flex items-center gap-2 text-foreground hover:text-primary transition"
+            >
+              <ClipboardList size={18} />
+              Pedidos
+            </Link>
+
+            <Link
+              href="/dashboard/financeiro"
+              className="flex items-center gap-2 text-foreground hover:text-primary transition"
+            >
+              <DollarSign size={18} />
+              Financeiro
             </Link>
 
             {/* Settings Dropdown */}
@@ -152,6 +177,24 @@ export function Navbar() {
             >
               <Package size={18} />
               Estoque
+            </Link>
+
+            <Link
+              href="/dashboard/pedidos"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-foreground hover:bg-accent transition"
+              onClick={() => setIsOpen(false)}
+            >
+              <ClipboardList size={18} />
+              Pedidos
+            </Link>
+
+            <Link
+              href="/dashboard/financeiro"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-foreground hover:bg-accent transition"
+              onClick={() => setIsOpen(false)}
+            >
+              <DollarSign size={18} />
+              Financeiro
             </Link>
 
             {/* Mobile Settings Menu */}
