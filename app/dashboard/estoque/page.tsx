@@ -1,5 +1,3 @@
-export const dynamic = "force-dynamic";
-
 import { Plus, TrendingUp, TrendingDown, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { MovementForm } from "./movement-form";
 import { EstoqueTabs } from "./estoque-tabs";
@@ -22,6 +21,7 @@ import type { ConsolidatedInventory } from "@/types/database";
 import type { MovementWithDetails } from "./columns-movements";
 
 export default async function EstoquePage() {
+  await connection();
   const supabase = await createClient();
 
   const [
