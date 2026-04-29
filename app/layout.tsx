@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Marcelo Silk Screen",
   description: "Sistema de gestão para Marcelo Silk Screen",
   icons: {
-    icon: "/favicon.svg",
+    icon: "/favicon.ico",
   },
 };
 
