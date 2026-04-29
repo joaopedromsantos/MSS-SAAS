@@ -47,7 +47,7 @@ export function Navbar() {
               href="/dashboard"
               className="text-xl font-bold text-foreground"
             >
-              MSS Saas
+              Marcelo Silk Screen
             </Link>
           </div>
 

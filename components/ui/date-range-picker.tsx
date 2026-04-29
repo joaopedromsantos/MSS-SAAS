@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { DateRange } from "react-day-picker";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarRange, X } from "lucide-react";
@@ -10,6 +9,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+export type DateRange = {
+  from: Date | undefined;
+  to?: Date | undefined;
+};
 
 interface DateRangePickerProps {
   value?: DateRange;
@@ -72,8 +76,8 @@ export function DateRangePicker({
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="range"
-          selected={value}
-          onSelect={onChange}
+          selected={value as { from: Date; to?: Date } | undefined}
+          onSelect={(range) => onChange?.(range as DateRange | undefined)}
           locale={ptBR}
           numberOfMonths={2}
           defaultMonth={value?.from ?? new Date()}
