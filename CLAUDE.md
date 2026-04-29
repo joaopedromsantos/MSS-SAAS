@@ -200,3 +200,74 @@ Nunca fazer as duas operações em Server Actions separadas.
 - ❌ Não instalar bibliotecas de UI alternativas (Material UI, Ant Design etc.) — usar shadcn/ui.
 - ❌ Não duplicar o schema Zod entre formulário e Server Action — definir em `/lib/validations/` e importar nos dois lugares.
 - ❌ Não ignorar o retorno `ActionResult` — sempre tratar `success: false` no cliente.
+
+
+## FASES DE IMPLEMENTAÇÃO - MARCELO SILK SCREEN
+
+### 🔒 FASE 1: SEGURANÇA & FUNDAÇÃO (CRÍTICO)
+Bloqueia acesso público e simplifica autenticação
+- [x] elimine as páginas públicas, se não logado vai para login
+- [x] retire cadastro de usuário, apenas login/logout (criação via Supabase)
+
+### 🎨 FASE 2: BRANDING (RÁPIDO & VISÍVEL)
+Muda identidade visual do site
+- [x] Trocar nome do site para "Marcelo Silk Screen"
+- [x] Trocar ícone do site com ícone de tinta/silk screen
+
+### 🐛 FASE 3: BUG FIXES CRÍTICOS (BLOQUEIA USUÁRIO)
+Corrige funcionalidades quebradas
+- [x] marcar como cobrado não está funcionando (modal não fecha, não atualiza)
+
+### 📊 FASE 4: MELHORIAS EM /ESTOQUE (UX + CAMPOS)
+Organiza e melhora módulo de estoque
+- [x] retirar entradas e saídas da visualização da tabela de saldo consolidado
+- [x] adicionar campo de observação na movimentação de estoque
+- [x] adicionar campo de data na movimentação de estoque (default atual)
+- [x] filtro de data está com design feio - usar componente shadcn/ui (DayPicker)
+
+### 📋 FASE 5: MELHORIAS EM /PEDIDOS - PARTE 1 (DADOS & VALIDAÇÃO)
+Corrige campos, validações e regras de negócio
+- [ ] ao criar pedido, remover validação de email (pode ser link enviado)
+- [ ] adicionar campo de data na criação do pedido (default atual)
+- [ ] após criar pedido, manter dados de cliente/peso/tipo de saca no modal (não limpar)
+- [ ] ao clicar em criar novo pedido, manter labels e valores dos campos (não dar erro)
+- [ ] retirar filtros de produção e cobrança (já existem tabs para isso)
+- [ ] adicionar campo de data na conclusão do pedido (default atual)
+
+### 📋 FASE 6: MELHORIAS EM /FINANCEIRO - PARTE 2 (CONCLUSÃO & COBRANÇA)
+Adiciona datas e regras de negócio na conclusão
+- [X] no gerar cobrança: validar que todos selecionados estão na MESMA EMPRESA
+- [X] retirar campo de número da NF (usar apenas data da geração)
+
+### 📸 FASE 7: EXPORTAÇÃO COM FOTOS (RASTREABILIDADE)
+Adiciona foto do pedido nos exports
+- [ ] nos exports (txt, csv, pdf): adicionar coluna de link foto da sacaria pronta
+- [ ] permitir identificação visual do pedido nos documentos
+
+### 📸 FASE 8: EXPORTAÇÃO COM FOTOS (RASTREABILIDADE)
+Adiciona foto do pedido nos exports
+- [ ] nos exports (txt, csv, pdf): adicionar coluna de link foto da sacaria pronta
+
+
+### 🖼️ FASE 8: NOVO MÓDULO - FOTOS & ARTES (ORGANIZAÇÃO)
+Novo módulo/página/rota dedicado, que buscará do storage do s3 as fotos das sacarias prontas e as artes enviadas
+- [ ] criar página/rota de fotos e artes
+- [ ] separar em TAB: Fotos (sacarias prontas) | Artes (enviadas)
+- [ ] filtros padrão: data, cliente, peso, tipo de sacaria
+- [ ] mostrar fotos das sacarias prontas na tab "Fotos"
+- [ ] mostrar artes enviadas na tab "Artes"
+
+### 🚚 FASE 9: NOVO MÓDULO - ENTREGAS (LOGÍSTICA)
+Novo módulo para controlar entregas
+- [ ] criar página/rota de entregas
+- [ ] separar em TABs: Pendente | Atrasada | Entregue
+- [ ] mostrar pedidos pendentes de entrega
+- [ ] mostrar pedidos atrasados (verificar regra de cálculo)
+- [ ] mostrar pedidos já entregues
+- [ ] permitir motorista/usuário marcar como entregue
+- [ ] ao marcar entregue, sair da tab "Pendente" e ir para "Entregue"
+
+### 🚚 FASE 10: AJUSTES FINOS
+- [ ] permitir upload de múltiplas fotos (ex: foto da sacaria pronta + foto do processo de produção) EM UM MESMO PEDIDO(ART) E TAMBÉM AO CONCLUIR O PEDIDO
+- [ ] Nos filtros de Data se for selecionada um dia só no range significa que é somente desse dia, não um range (ex: 01/01/2024 a 01/01/2024 = somente pedidos do dia 01/01/2024), ou seja, não existe o apartir de ou até o
+- [ ] Na tabela de Cobranças emitidas - Financeiro, assim como você pode selecionar uma linha e gerar uma cobrança você pode selecionar uma linha em coibranças emitidas e voltar a pendente, ou seja, retirar a cobrança (ex: erro na geração da cobrança, ou cliente desistiu, ou qualquer outro motivo que faça com que a cobrança precise ser retirada)
