@@ -33,6 +33,7 @@ export type MovementWithDetails = {
   type: "IN" | "OUT";
   quantity: number;
   invoice: string | null;
+  observations: string | null;
   movement_date: string;
   client: { id: string; name: string } | null;
   weight: { id: string; name: string } | null;
@@ -92,6 +93,12 @@ function MovementViewModal({ movement }: { movement: MovementWithDetails }) {
         <dt className="text-muted-foreground text-xs">NF</dt>
         <dd className="font-medium">{movement.invoice ?? "—"}</dd>
       </div>
+      {movement.observations && (
+        <div className="col-span-2">
+          <dt className="text-muted-foreground text-xs">Observação</dt>
+          <dd className="font-medium">{movement.observations}</dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -174,6 +181,8 @@ const MovementActions = ({
               type: movement.type,
               quantity: movement.quantity,
               invoice: movement.invoice,
+              observations: movement.observations,
+              movement_date: movement.movement_date,
             }}
             onSuccess={() => setIsEditOpen(false)}
           />

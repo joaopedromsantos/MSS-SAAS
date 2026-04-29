@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Receipt } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -71,6 +72,19 @@ export function FinanceiroTabs({
 
   const canGenerate = selectedRows.length > 0;
 
+  function handleOpenCobranca() {
+    if (selectedRows.length === 0) return;
+    const firstClientId = selectedRows[0].client_id;
+    const allSameClient = selectedRows.every((r) => r.client_id === firstClientId);
+    if (!allSameClient) {
+      toast.error(
+        "Selecione apenas pedidos da mesma empresa para gerar a cobrança.",
+      );
+      return;
+    }
+    setIsCobrancaOpen(true);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-b border-border">
@@ -99,7 +113,7 @@ export function FinanceiroTabs({
 
         {activeTab === "pending" && (
           <Button
-            onClick={() => setIsCobrancaOpen(true)}
+            onClick={handleOpenCobranca}
             disabled={!canGenerate}
             className="md:w-auto"
           >

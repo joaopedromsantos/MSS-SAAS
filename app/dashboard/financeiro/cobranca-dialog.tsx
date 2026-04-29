@@ -3,9 +3,19 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, Download, FileSpreadsheet, FileText, FileType2 } from "lucide-react";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import {
+  CalendarIcon,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  FileType2,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import {
   Dialog,
   DialogContent,
@@ -13,8 +23,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { markOrdersAsBilled } from "@/actions/finance";
 
 import type { BillingOrder } from "./types";
@@ -51,11 +66,16 @@ function timestamp(): string {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
 }
 
-function buildTxt(orders: BillingOrder[], nf: string): Blob {
+function safeFilename(name: string): string {
+  return name.replace(/[^a-zA-Z0-9_-]+/g, "_");
+}
+
+function buildTxt(orders: BillingOrder[], billedAt: Date): Blob {
+  const clientName = orders[0]?.client?.name ?? "—";
   const lines: string[] = [];
   lines.push("MSS — COBRANÇA DE PEDIDOS");
-  lines.push(`NF: ${nf}`);
-  lines.push(`Data: ${new Date().toLocaleString("pt-PT")}`);
+  lines.push(`Cliente: ${clientName}`);
+  lines.push(`Data: ${format(billedAt, "dd/MM/yyyy", { locale: ptBR })}`);
   lines.push(`Total de pedidos: ${orders.length}`);
   lines.push("");
   lines.push(
@@ -95,9 +115,9 @@ function escapeCsv(value: string): string {
   return value;
 }
 
-function buildCsv(orders: BillingOrder[], nf: string): Blob {
+function buildCsv(orders: BillingOrder[], billedAt: Date): Blob {
   const header = [
-    "NF",
+    "Data Cobrança",
     "Data Pedido",
     "Cliente",
     "Peso (kg)",
@@ -108,7 +128,7 @@ function buildCsv(orders: BillingOrder[], nf: string): Blob {
   ];
   const rows = orders.map((o) =>
     [
-      nf,
+      format(billedAt, "dd/MM/yyyy", { locale: ptBR }),
       formatDate(o.order_date),
       o.client?.name ?? "",
       o.weight?.name ?? "",
@@ -122,16 +142,14 @@ function buildCsv(orders: BillingOrder[], nf: string): Blob {
   );
   const totalQty = orders.reduce((acc, o) => acc + (o.quantity ?? 0), 0);
   rows.push(
-    ["", "", "", "", "", "TOTAL", String(totalQty), ""]
-      .map(escapeCsv)
-      .join(";"),
+    ["", "", "", "", "", "TOTAL", String(totalQty), ""].map(escapeCsv).join(";"),
   );
-  // BOM para Excel ler UTF-8 corretamente
   const csv = "﻿" + [header.join(";"), ...rows].join("\n");
   return new Blob([csv], { type: "text/csv;charset=utf-8" });
 }
 
-function buildPdfHtml(orders: BillingOrder[], nf: string): string {
+function buildPdfHtml(orders: BillingOrder[], billedAt: Date): string {
+  const clientName = orders[0]?.client?.name ?? "—";
   const totalQty = orders.reduce((acc, o) => acc + (o.quantity ?? 0), 0);
   const rows = orders
     .map(
@@ -151,7 +169,7 @@ function buildPdfHtml(orders: BillingOrder[], nf: string): string {
 <html lang="pt">
 <head>
 <meta charset="utf-8" />
-<title>Cobrança NF ${nf}</title>
+<title>Cobrança ${clientName}</title>
 <style>
   body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; padding: 24px; color: #111; }
   h1 { margin: 0 0 4px; font-size: 18px; }
@@ -166,7 +184,7 @@ function buildPdfHtml(orders: BillingOrder[], nf: string): string {
 <body>
   <h1>MSS — Cobrança de Pedidos</h1>
   <div class="meta">
-    NF: <strong>${nf}</strong> · Data: ${new Date().toLocaleString("pt-PT")} ·
+    Cliente: <strong>${clientName}</strong> · Data: ${format(billedAt, "dd/MM/yyyy", { locale: ptBR })} ·
     ${orders.length} pedido(s)
   </div>
   <table>
@@ -191,13 +209,11 @@ function buildPdfHtml(orders: BillingOrder[], nf: string): string {
 </html>`;
 }
 
-function exportPdf(orders: BillingOrder[], nf: string) {
-  const html = buildPdfHtml(orders, nf);
+function exportPdf(orders: BillingOrder[], billedAt: Date) {
+  const html = buildPdfHtml(orders, billedAt);
   const w = window.open("", "_blank", "width=900,height=700");
   if (!w) {
-    toast.error(
-      "Pop-up bloqueado. Permita pop-ups e tente novamente.",
-    );
+    toast.error("Pop-up bloqueado. Permita pop-ups e tente novamente.");
     return false;
   }
   w.document.open();
@@ -212,17 +228,19 @@ export function CobrancaDialog({
   selectedOrders,
 }: CobrancaDialogProps) {
   const router = useRouter();
-  const [nf, setNf] = useState("");
+  const [billedAt, setBilledAt] = useState<Date>(() => new Date());
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [exported, setExported] = useState<Set<ExportFormat>>(new Set());
   const [isPending, startTransition] = useTransition();
 
+  const clientName = selectedOrders[0]?.client?.name ?? "";
   const totalQty = selectedOrders.reduce(
     (acc, o) => acc + (o.quantity ?? 0),
     0,
   );
 
   function reset() {
-    setNf("");
+    setBilledAt(new Date());
     setExported(new Set());
   }
 
@@ -240,34 +258,30 @@ export function CobrancaDialog({
   }
 
   function handleExport(fmt: ExportFormat) {
-    if (!nf.trim()) {
-      toast.error("Informe o número da NF antes de exportar.");
-      return;
-    }
     if (selectedOrders.length === 0) {
       toast.error("Nenhum pedido selecionado.");
       return;
     }
 
-    const safeNf = nf.trim().replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const safeClient = safeFilename(clientName || "cobranca");
     const stamp = timestamp();
 
     if (fmt === "txt") {
       downloadBlob(
-        buildTxt(selectedOrders, nf.trim()),
-        `cobranca-${safeNf}-${stamp}.txt`,
+        buildTxt(selectedOrders, billedAt),
+        `cobranca-${safeClient}-${stamp}.txt`,
       );
       markExported("txt");
       toast.success("Arquivo TXT gerado.");
     } else if (fmt === "xlsx") {
       downloadBlob(
-        buildCsv(selectedOrders, nf.trim()),
-        `cobranca-${safeNf}-${stamp}.csv`,
+        buildCsv(selectedOrders, billedAt),
+        `cobranca-${safeClient}-${stamp}.csv`,
       );
       markExported("xlsx");
       toast.success("Planilha (CSV) gerada — abra no Excel.");
     } else if (fmt === "pdf") {
-      const ok = exportPdf(selectedOrders, nf.trim());
+      const ok = exportPdf(selectedOrders, billedAt);
       if (ok) {
         markExported("pdf");
         toast.success("PDF aberto em nova aba — use Imprimir > Salvar PDF.");
@@ -276,10 +290,6 @@ export function CobrancaDialog({
   }
 
   function handleConfirmBilling() {
-    if (!nf.trim()) {
-      toast.error("Informe o número da NF.");
-      return;
-    }
     if (exported.size === 0) {
       toast.error(
         "Exporte os dados (TXT, Excel ou PDF) antes de marcar como cobrado.",
@@ -287,23 +297,30 @@ export function CobrancaDialog({
       return;
     }
 
+    const ids = selectedOrders.map((o) => o.id);
+    const billedAtIso = billedAt.toISOString();
+
     startTransition(async () => {
-      const ids = selectedOrders.map((o) => o.id);
-      const result = await markOrdersAsBilled(ids, nf.trim());
-      if (!result.success) {
-        toast.error(result.error ?? "Falha ao marcar como cobrado.");
-        return;
+      try {
+        const result = await markOrdersAsBilled(ids, billedAtIso);
+
+        if (!result?.success) {
+          toast.error(result?.error ?? "Falha ao marcar como cobrado.");
+          return;
+        }
+
+        toast.success(`${ids.length} pedido(s) marcado(s) como cobrado(s).`);
+        reset();
+        onOpenChange(false);
+        setTimeout(() => router.refresh(), 300);
+      } catch (error) {
+        console.error("[CobrancaDialog]", error);
+        toast.error("Erro ao comunicar com o servidor. Tente novamente.");
       }
-      toast.success(
-        `${ids.length} pedido(s) marcado(s) como cobrado(s) com NF ${nf.trim()}.`,
-      );
-      reset();
-      onOpenChange(false);
-      router.refresh();
     });
   }
 
-  const exportEnabled = nf.trim().length > 0 && selectedOrders.length > 0;
+  const exportEnabled = selectedOrders.length > 0;
   const canConfirm = exported.size > 0 && exportEnabled;
 
   return (
@@ -318,7 +335,12 @@ export function CobrancaDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="rounded-md border bg-muted/30 p-3 text-sm">
+          {/* Resumo */}
+          <div className="rounded-md border bg-muted/30 p-3 text-sm space-y-1">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Empresa</span>
+              <span className="font-medium">{clientName || "—"}</span>
+            </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Pedidos selecionados</span>
               <span className="font-medium">
@@ -333,18 +355,36 @@ export function CobrancaDialog({
             </div>
           </div>
 
+          {/* Data da cobrança */}
           <div className="space-y-2">
-            <Label htmlFor="nf">Número da NF</Label>
-            <Input
-              id="nf"
-              value={nf}
-              onChange={(e) => setNf(e.target.value)}
-              placeholder="Ex: 12345"
-              autoFocus
-              disabled={isPending}
-            />
+            <Label>Data da Cobrança</Label>
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  disabled={isPending}
+                  className={cn("w-full justify-start text-left font-normal")}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {format(billedAt, "dd/MM/yyyy", { locale: ptBR })}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={billedAt}
+                  onSelect={(date) => {
+                    if (date) setBilledAt(date);
+                    setCalendarOpen(false);
+                  }}
+                  locale={ptBR}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
           </div>
 
+          {/* Exportar */}
           <div>
             <p className="text-sm font-medium mb-2">Exportar como</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

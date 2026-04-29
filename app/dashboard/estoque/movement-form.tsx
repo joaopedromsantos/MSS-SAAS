@@ -1,10 +1,13 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { CalendarIcon } from "lucide-react";
 
 import {
   createInventoryMovement,
@@ -17,6 +20,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Form,
   FormControl,
@@ -32,6 +36,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
 
 type MovementFormInitialData = {
   id: string;
@@ -41,6 +52,8 @@ type MovementFormInitialData = {
   type: "IN" | "OUT";
   quantity: number;
   invoice: string | null;
+  observations: string | null;
+  movement_date: string;
 };
 
 interface MovementFormProps {
@@ -60,6 +73,7 @@ export function MovementForm({
 }: MovementFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const form = useForm<CreateInventoryMovementInput>({
     resolver: zodResolver(createInventoryMovementSchema),
@@ -71,6 +85,8 @@ export function MovementForm({
           type: initialData.type,
           quantity: initialData.quantity,
           invoice: initialData.invoice ?? "",
+          observations: initialData.observations ?? "",
+          movement_date: initialData.movement_date,
         }
       : {
           client_id: "",
@@ -79,6 +95,8 @@ export function MovementForm({
           type: "IN",
           quantity: 1,
           invoice: "",
+          observations: "",
+          movement_date: new Date().toISOString(),
         },
   });
 
@@ -88,6 +106,8 @@ export function MovementForm({
         const payload = {
           ...data,
           invoice: data.invoice?.trim() || null,
+          observations: data.observations?.trim() || null,
+          movement_date: data.movement_date || new Date().toISOString(),
         };
 
         const result = initialData?.id
@@ -110,6 +130,9 @@ export function MovementForm({
       }
     });
   }
+
+  const movementDateValue = form.watch("movement_date");
+  const selectedDate = movementDateValue ? new Date(movementDateValue) : new Date();
 
   return (
     <Form {...form}>
@@ -250,6 +273,58 @@ export function MovementForm({
 
         <FormField
           control={form.control}
+          name="movement_date"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Data da Movimentação</FormLabel>
+              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                <PopoverTrigger asChild>
+                  <FormControl>
+                    <Button
+                      variant="outline"
+                      disabled={isPending}
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !field.value && "text-muted-foreground",
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {field.value
+                        ? format(new Date(field.value), "dd/MM/yyyy", { locale: ptBR })
+                        : "Selecionar data"}
+                    </Button>
+                  </FormControl>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={(date) => {
+                      if (date) {
+                        const iso = new Date(
+                          date.getFullYear(),
+                          date.getMonth(),
+                          date.getDate(),
+                          12,
+                          0,
+                          0,
+                        ).toISOString();
+                        field.onChange(iso);
+                      }
+                      setCalendarOpen(false);
+                    }}
+                    locale={ptBR}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
           name="invoice"
           render={({ field }) => (
             <FormItem>
@@ -261,6 +336,29 @@ export function MovementForm({
                 <Input
                   placeholder="Ex: 001234"
                   disabled={isPending}
+                  {...field}
+                  value={field.value ?? ""}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="observations"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>
+                Observação{" "}
+                <span className="text-muted-foreground text-xs">(opcional)</span>
+              </FormLabel>
+              <FormControl>
+                <Textarea
+                  placeholder="Anotações sobre esta movimentação..."
+                  disabled={isPending}
+                  rows={3}
                   {...field}
                   value={field.value ?? ""}
                 />

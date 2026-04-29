@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { DateRange } from "react-day-picker";
+import type { DateRange } from "@/components/ui/date-range-picker";
 import {
   ChevronLeft,
   ChevronRight,

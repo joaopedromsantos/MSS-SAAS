@@ -35,24 +35,6 @@ export const columnsConsolidated: ColumnDef<ConsolidatedInventory>[] = [
     filterFn: "equalsString",
   },
   {
-    accessorKey: "total_in",
-    header: "Entradas",
-    cell: ({ row }) => (
-      <span className="font-medium text-green-600">
-        {(row.getValue<number>("total_in") ?? 0).toLocaleString("pt-BR")}
-      </span>
-    ),
-  },
-  {
-    accessorKey: "total_out",
-    header: "Saídas",
-    cell: ({ row }) => (
-      <span className="font-medium text-red-600">
-        {(row.getValue<number>("total_out") ?? 0).toLocaleString("pt-BR")}
-      </span>
-    ),
-  },
-  {
     accessorKey: "current_balance",
     header: ({ column }) => (
       <Button
