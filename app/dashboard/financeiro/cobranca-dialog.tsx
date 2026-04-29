@@ -86,9 +86,10 @@ function buildTxt(orders: BillingOrder[], billedAt: Date): Blob {
       "TIPO".padEnd(20),
       "OIC".padEnd(10),
       "QTD".padStart(8),
+      "FOTO",
     ].join(" | "),
   );
-  lines.push("-".repeat(98));
+  lines.push("-".repeat(120));
   let totalQty = 0;
   for (const o of orders) {
     totalQty += o.quantity ?? 0;
@@ -100,10 +101,11 @@ function buildTxt(orders: BillingOrder[], billedAt: Date): Blob {
         (o.bag_type?.name ?? "—").slice(0, 20).padEnd(20),
         (o.oic ?? "—").slice(0, 10).padEnd(10),
         String(o.quantity ?? 0).padStart(8),
+        o.production_photo_url ?? "—",
       ].join(" | "),
     );
   }
-  lines.push("-".repeat(98));
+  lines.push("-".repeat(120));
   lines.push(`TOTAL: ${totalQty.toLocaleString("pt-BR")} sacas`);
   return new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
 }
@@ -125,6 +127,7 @@ function buildCsv(orders: BillingOrder[], billedAt: Date): Blob {
     "OIC",
     "Quantidade",
     "Entrega",
+    "Foto Sacaria",
   ];
   const rows = orders.map((o) =>
     [
@@ -136,62 +139,83 @@ function buildCsv(orders: BillingOrder[], billedAt: Date): Blob {
       o.oic ?? "",
       String(o.quantity ?? 0),
       formatDate(o.delivery_date),
+      o.production_photo_url ?? "",
     ]
       .map(escapeCsv)
       .join(";"),
   );
   const totalQty = orders.reduce((acc, o) => acc + (o.quantity ?? 0), 0);
   rows.push(
-    ["", "", "", "", "", "TOTAL", String(totalQty), ""].map(escapeCsv).join(";"),
+    ["", "", "", "", "", "TOTAL", String(totalQty), "", ""]
+      .map(escapeCsv)
+      .join(";"),
   );
   const csv = "﻿" + [header.join(";"), ...rows].join("\n");
   return new Blob([csv], { type: "text/csv;charset=utf-8" });
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function buildPdfHtml(orders: BillingOrder[], billedAt: Date): string {
   const clientName = orders[0]?.client?.name ?? "—";
   const totalQty = orders.reduce((acc, o) => acc + (o.quantity ?? 0), 0);
   const rows = orders
-    .map(
-      (o) => `
+    .map((o) => {
+      const photoUrl = o.production_photo_url;
+      const photoCell = photoUrl
+        ? `<a href="${escapeHtml(photoUrl)}" target="_blank" rel="noreferrer">
+             <img src="${escapeHtml(photoUrl)}" alt="Foto sacaria" class="thumb" />
+           </a>`
+        : "—";
+      return `
         <tr>
           <td>${formatDate(o.order_date)}</td>
-          <td>${o.client?.name ?? "—"}</td>
-          <td>${o.weight?.name ?? "—"}</td>
-          <td>${o.bag_type?.name ?? "—"}</td>
-          <td>${o.oic ?? "—"}</td>
+          <td>${escapeHtml(o.client?.name ?? "—")}</td>
+          <td>${escapeHtml(o.weight?.name ?? "—")}</td>
+          <td>${escapeHtml(o.bag_type?.name ?? "—")}</td>
+          <td>${escapeHtml(o.oic ?? "—")}</td>
           <td style="text-align:right">${(o.quantity ?? 0).toLocaleString("pt-BR")}</td>
-        </tr>`,
-    )
+          <td class="photo-cell">${photoCell}</td>
+        </tr>`;
+    })
     .join("");
 
   return `<!doctype html>
 <html lang="pt">
 <head>
 <meta charset="utf-8" />
-<title>Cobrança ${clientName}</title>
+<title>Cobrança ${escapeHtml(clientName)}</title>
 <style>
   body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; padding: 24px; color: #111; }
   h1 { margin: 0 0 4px; font-size: 18px; }
   .meta { color: #555; font-size: 12px; margin-bottom: 16px; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: middle; }
   th { background: #f4f4f5; }
   tfoot td { font-weight: bold; background: #fafafa; }
+  .photo-cell { width: 90px; text-align: center; }
+  .thumb { max-width: 80px; max-height: 80px; object-fit: cover; border: 1px solid #e5e7eb; border-radius: 4px; background: #fafafa; }
   @media print { .no-print { display: none } body { padding: 0 } }
 </style>
 </head>
 <body>
   <h1>MSS — Cobrança de Pedidos</h1>
   <div class="meta">
-    Cliente: <strong>${clientName}</strong> · Data: ${format(billedAt, "dd/MM/yyyy", { locale: ptBR })} ·
+    Cliente: <strong>${escapeHtml(clientName)}</strong> · Data: ${format(billedAt, "dd/MM/yyyy", { locale: ptBR })} ·
     ${orders.length} pedido(s)
   </div>
   <table>
     <thead>
       <tr>
         <th>Data</th><th>Cliente</th><th>Peso</th>
-        <th>Tipo de Saca</th><th>OIC</th><th>Qtd.</th>
+        <th>Tipo de Saca</th><th>OIC</th><th>Qtd.</th><th>Foto</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -199,6 +223,7 @@ function buildPdfHtml(orders: BillingOrder[], billedAt: Date): string {
       <tr>
         <td colspan="5" style="text-align:right">TOTAL</td>
         <td style="text-align:right">${totalQty.toLocaleString("pt-BR")}</td>
+        <td></td>
       </tr>
     </tfoot>
   </table>

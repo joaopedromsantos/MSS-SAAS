@@ -12,6 +12,7 @@ import {
   Package,
   ClipboardList,
   DollarSign,
+  ImageIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -82,6 +83,14 @@ export function Navbar() {
             >
               <DollarSign size={18} />
               Financeiro
+            </Link>
+
+            <Link
+              href="/dashboard/fotos-artes"
+              className="flex items-center gap-2 text-foreground hover:text-primary transition"
+            >
+              <ImageIcon size={18} />
+              Fotos e Artes
             </Link>
 
             {/* Settings Dropdown */}
@@ -195,6 +204,15 @@ export function Navbar() {
             >
               <DollarSign size={18} />
               Financeiro
+            </Link>
+
+            <Link
+              href="/dashboard/fotos-artes"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-foreground hover:bg-accent transition"
+              onClick={() => setIsOpen(false)}
+            >
+              <ImageIcon size={18} />
+              Fotos e Artes
             </Link>
 
             {/* Mobile Settings Menu */}
