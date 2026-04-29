@@ -57,7 +57,7 @@ export function Navbar() {
               href="/dashboard"
               className="text-foreground hover:text-primary transition"
             >
-              Home
+              Dashboard
             </Link>
 
             <Link

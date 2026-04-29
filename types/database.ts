@@ -43,6 +43,7 @@ export interface InventoryMovement {
   type: MovementType;
   quantity: number;
   invoice: string | null;
+  observations: string | null;
   movement_date: string; // ISO timestamp
 }
 

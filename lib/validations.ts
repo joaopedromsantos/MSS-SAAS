@@ -55,6 +55,7 @@ export const createInventoryMovementSchema = z.object({
   type: movementTypeSchema,
   quantity: z.number().int().positive("Quantity must be greater than 0"),
   invoice: z.string().trim().optional().nullable(),
+  observations: z.string().trim().optional().nullable(),
   movement_date: z.string().datetime().optional(),
 });
 
@@ -69,6 +70,7 @@ export const updateInventoryMovementSchema = z.object({
     .positive("Quantity must be greater than 0")
     .optional(),
   invoice: z.string().trim().optional().nullable(),
+  observations: z.string().trim().optional().nullable(),
   movement_date: z.string().datetime().optional(),
 });
 
