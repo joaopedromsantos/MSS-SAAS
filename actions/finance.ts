@@ -59,7 +59,7 @@ export async function updateBillingStatus(
       return { success: false, error: error.message };
     }
 
-    revalidatePath("/");
+    revalidatePath("/dashboard/financeiro");
     return { success: true, data: data || [] };
   } catch (error) {
     return {
@@ -75,14 +75,11 @@ export async function updateBillingStatus(
  */
 export async function markOrdersAsBilled(
   orderIds: string[],
-  invoiceNumber: string,
+  billedAt?: string,
 ): Promise<ActionResult<Order[]>> {
   try {
     if (orderIds.length === 0) {
       return { success: false, error: "At least one order ID is required" };
-    }
-    if (!invoiceNumber.trim()) {
-      return { success: false, error: "Número da NF é obrigatório" };
     }
 
     const supabase = await createClient();
@@ -91,8 +88,8 @@ export async function markOrdersAsBilled(
       .from("orders")
       .update({
         is_billed: true,
-        billed_nf: invoiceNumber.trim(),
-        billed_at: new Date().toISOString(),
+        billed_nf: null,
+        billed_at: billedAt ?? new Date().toISOString(),
       })
       .in("id", orderIds)
       .select();
@@ -101,7 +98,7 @@ export async function markOrdersAsBilled(
       return { success: false, error: error.message };
     }
 
-    revalidatePath("/");
+    revalidatePath("/dashboard/financeiro");
     return { success: true, data: data || [] };
   } catch (error) {
     return {

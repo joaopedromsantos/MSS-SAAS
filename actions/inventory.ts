@@ -151,7 +151,7 @@ export async function createInventoryMovement(
       return { success: false, error: error.message };
     }
 
-    revalidatePath("/");
+    revalidatePath("/dashboard/estoque");
     return { success: true, data };
   } catch (error) {
     return {
@@ -194,7 +194,7 @@ export async function updateInventoryMovement(
       return { success: false, error: error.message };
     }
 
-    revalidatePath("/");
+    revalidatePath("/dashboard/estoque");
     return { success: true, data };
   } catch (error) {
     return {
@@ -223,7 +223,7 @@ export async function deleteInventoryMovement(
       return { success: false, error: error.message };
     }
 
-    revalidatePath("/");
+    revalidatePath("/dashboard/estoque");
     return { success: true };
   } catch (error) {
     return {
