@@ -233,7 +233,12 @@ export async function updateProductionStatus(
 
     // Prepare update data
     const updateData: Partial<
-      Pick<Order, "production_status" | "production_photo_url">
+      Pick<
+        Order,
+        | "production_status"
+        | "production_photo_url"
+        | "production_completed_at"
+      >
     > = {
       production_status: validated.data.production_status,
     };
@@ -241,6 +246,13 @@ export async function updateProductionStatus(
     // Only include production_photo_url if provided
     if (validated.data.production_photo_url !== undefined) {
       updateData.production_photo_url = validated.data.production_photo_url;
+    }
+
+    if (validated.data.production_completed_at !== undefined) {
+      updateData.production_completed_at =
+        validated.data.production_completed_at;
+    } else if (validated.data.production_status === "COMPLETED") {
+      updateData.production_completed_at = new Date().toISOString();
     }
 
     const { data, error } = await supabase

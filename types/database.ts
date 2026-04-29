@@ -65,6 +65,7 @@ export interface Order {
   artwork_url: string | null;
   production_photo_url: string | null;
   production_status: ProductionStatusType;
+  production_completed_at: string | null; // ISO timestamp — quando produção foi concluída
 }
 
 // Consolidated Inventory View

@@ -227,12 +227,12 @@ Organiza e melhora módulo de estoque
 
 ### 📋 FASE 5: MELHORIAS EM /PEDIDOS - PARTE 1 (DADOS & VALIDAÇÃO)
 Corrige campos, validações e regras de negócio
-- [ ] ao criar pedido, remover validação de email (pode ser link enviado)
-- [ ] adicionar campo de data na criação do pedido (default atual)
-- [ ] após criar pedido, manter dados de cliente/peso/tipo de saca no modal (não limpar)
-- [ ] ao clicar em criar novo pedido, manter labels e valores dos campos (não dar erro)
-- [ ] retirar filtros de produção e cobrança (já existem tabs para isso)
-- [ ] adicionar campo de data na conclusão do pedido (default atual)
+- [x] ao criar pedido, remover validação de email (vai ser string qualquer)
+- [x] adicionar campo de data na criação do pedido (default atual)
+- [x] após criar pedido, manter dados de cliente/peso/tipo de saca no modal (não limpar)
+- [x] ao clicar em criar novo pedido, manter labels e valores dos campos (não dar erro)
+- [x] retirar filtros de produção e cobrança (já existem tabs para isso)
+- [x] adicionar campo de data na conclusão do pedido (default atual)
 
 ### 📋 FASE 6: MELHORIAS EM /FINANCEIRO - PARTE 2 (CONCLUSÃO & COBRANÇA)
 Adiciona datas e regras de negócio na conclusão
@@ -241,21 +241,17 @@ Adiciona datas e regras de negócio na conclusão
 
 ### 📸 FASE 7: EXPORTAÇÃO COM FOTOS (RASTREABILIDADE)
 Adiciona foto do pedido nos exports
-- [ ] nos exports (txt, csv, pdf): adicionar coluna de link foto da sacaria pronta
-- [ ] permitir identificação visual do pedido nos documentos
-
-### 📸 FASE 8: EXPORTAÇÃO COM FOTOS (RASTREABILIDADE)
-Adiciona foto do pedido nos exports
-- [ ] nos exports (txt, csv, pdf): adicionar coluna de link foto da sacaria pronta
+- [x] nos exports (txt, csv, pdf): adicionar coluna de link foto da sacaria pronta
+- [x] permitir identificação visual do pedido nos documentos
 
 
 ### 🖼️ FASE 8: NOVO MÓDULO - FOTOS & ARTES (ORGANIZAÇÃO)
 Novo módulo/página/rota dedicado, que buscará do storage do s3 as fotos das sacarias prontas e as artes enviadas
-- [ ] criar página/rota de fotos e artes
-- [ ] separar em TAB: Fotos (sacarias prontas) | Artes (enviadas)
-- [ ] filtros padrão: data, cliente, peso, tipo de sacaria
-- [ ] mostrar fotos das sacarias prontas na tab "Fotos"
-- [ ] mostrar artes enviadas na tab "Artes"
+- [x] criar página/rota de fotos e artes
+- [x] separar em TAB: Fotos (sacarias prontas) | Artes (enviadas)
+- [x] filtros padrão: data, cliente, peso, tipo de sacaria
+- [x] mostrar fotos das sacarias prontas na tab "Fotos"
+- [x] mostrar artes enviadas na tab "Artes"
 
 ### 🚚 FASE 9: NOVO MÓDULO - ENTREGAS (LOGÍSTICA)
 Novo módulo para controlar entregas

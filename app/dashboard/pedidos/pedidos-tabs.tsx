@@ -62,24 +62,6 @@ export function PedidosTabs({ orders, lookup }: PedidosTabsProps) {
         label: v,
       })),
     },
-    {
-      columnId: "production_status",
-      label: "Produção",
-      placeholder: "Todos",
-      options: [
-        { value: "PENDING", label: "Pendente" },
-        { value: "COMPLETED", label: "Concluído" },
-      ],
-    },
-    {
-      columnId: "billing_status",
-      label: "Cobrança",
-      placeholder: "Todas",
-      options: [
-        { value: "BILLED", label: "Faturado" },
-        { value: "NOT_BILLED", label: "Em aberto" },
-      ],
-    },
   ];
 
   const tabs: { id: Tab; label: string; count: number }[] = [

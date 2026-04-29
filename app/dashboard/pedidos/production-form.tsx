@@ -9,12 +9,23 @@ import { updateProductionStatus } from "@/actions/orders";
 import { createClient as createBrowserClient } from "@/lib/supabase/client";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const STORAGE_BUCKET = "anexos_pedidos";
 
 interface ProductionFormProps {
   orderId: string;
   onSuccess?: () => void;
+}
+
+function todayDateInput(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function toIsoDate(value: string): string | null {
+  if (!value) return null;
+  return new Date(`${value}T00:00:00.000Z`).toISOString();
 }
 
 export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
@@ -25,6 +36,7 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [photoFileName, setPhotoFileName] = useState<string | null>(null);
+  const [completedDate, setCompletedDate] = useState<string>(todayDateInput());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handlePhotoUpload(file: File) {
@@ -112,6 +124,8 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
       const result = await updateProductionStatus(orderId, {
         production_status: "COMPLETED",
         production_photo_url: photoUrl ?? undefined,
+        production_completed_at:
+          toIsoDate(completedDate) ?? new Date().toISOString(),
       });
 
       if (result?.error) {
@@ -133,6 +147,17 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
         Envie a foto da sacaria pronta (opcional) e marque o pedido como
         concluído.
       </p>
+
+      <div className="space-y-2">
+        <Label htmlFor="production-completed-date">Data da Conclusão</Label>
+        <Input
+          id="production-completed-date"
+          type="date"
+          value={completedDate}
+          onChange={(e) => setCompletedDate(e.target.value)}
+          disabled={disabled}
+        />
+      </div>
 
       <div className="space-y-2">
         <label className="text-sm font-medium">Foto da Produção</label>

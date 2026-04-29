@@ -39,13 +39,7 @@ const orderFormSchema = z.object({
   quantity: z.number().int().positive("Quantidade deve ser maior que 0"),
   order_date: z.string().min(1, "Data do pedido é obrigatória"),
   delivery_date: z.string().optional().nullable(),
-  email: z
-    .string()
-    .trim()
-    .email("Email inválido")
-    .optional()
-    .nullable()
-    .or(z.literal("")),
+  email: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
   artwork_url: z.string().trim().optional().nullable(),
 });
@@ -249,8 +243,9 @@ export function OrderForm({
           artwork_url: data.artwork_url?.trim() || null,
         };
 
-        const result = initialData?.id
-          ? await updateOrder(initialData.id, payload)
+        const isEdit = !!initialData?.id;
+        const result = isEdit
+          ? await updateOrder(initialData!.id, payload)
           : await createOrder(payload);
 
         if (result?.error) {
@@ -258,11 +253,36 @@ export function OrderForm({
           return;
         }
 
-        toast.success(initialData ? "Pedido atualizado!" : "Pedido criado!");
-        form.reset();
+        toast.success(isEdit ? "Pedido atualizado!" : "Pedido criado!");
+
+        if (isEdit) {
+          form.reset();
+          setArtworkFileName(null);
+          setArtworkPath(null);
+          router.refresh();
+          if (onSuccess) onSuccess();
+          return;
+        }
+
+        // Após criar: manter cliente/peso/tipo de saca, limpar restante
+        form.reset(
+          {
+            client_id: data.client_id,
+            weight_id: data.weight_id,
+            bag_type_id: data.bag_type_id,
+            oic: "",
+            quantity: 1,
+            order_date: today,
+            delivery_date: "",
+            email: "",
+            notes: "",
+            artwork_url: "",
+          },
+          { keepErrors: false, keepDirty: false, keepTouched: false },
+        );
         setArtworkFileName(null);
+        setArtworkPath(null);
         router.refresh();
-        if (onSuccess) onSuccess();
       } catch {
         toast.error("Ocorreu um erro. Tente novamente.");
       }
@@ -460,15 +480,15 @@ export function OrderForm({
           render={({ field }) => (
             <FormItem>
               <FormLabel>
-                Email{" "}
+                Contato{" "}
                 <span className="text-muted-foreground text-xs">
                   (opcional)
                 </span>
               </FormLabel>
               <FormControl>
                 <Input
-                  type="email"
-                  placeholder="contato@cliente.com"
+                  type="text"
+                  placeholder="Email, telefone ou link"
                   disabled={disabled}
                   {...field}
                   value={field.value ?? ""}

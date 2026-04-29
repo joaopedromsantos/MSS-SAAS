@@ -92,7 +92,7 @@ export const createOrderSchema = z.object({
   delivery_date: z.string().datetime().optional().nullable(),
   is_billed: z.boolean().optional().default(false),
   billed_nf: z.string().trim().optional().nullable(),
-  email: z.string().email("Invalid email format").optional().nullable(),
+  email: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
   artwork_url: z.string().url("Invalid URL format").optional().nullable(),
   production_photo_url: z
@@ -117,7 +117,7 @@ export const updateOrderSchema = z.object({
   delivery_date: z.string().datetime().optional().nullable(),
   is_billed: z.boolean().optional(),
   billed_nf: z.string().trim().optional().nullable(),
-  email: z.string().email("Invalid email format").optional().nullable(),
+  email: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
   artwork_url: z.string().url("Invalid URL format").optional().nullable(),
   production_photo_url: z
@@ -135,6 +135,7 @@ export const updateProductionStatusSchema = z.object({
     .url("Invalid URL format")
     .optional()
     .nullable(),
+  production_completed_at: z.string().datetime().optional().nullable(),
 });
 
 export const updateBillingStatusSchema = z.object({

@@ -1,21 +1,7 @@
-import {
-  Plus,
-  ClipboardList,
-  Clock,
-  CheckCircle2,
-  Receipt,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { ClipboardList, Clock, CheckCircle2, Receipt } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
-import { OrderForm } from "./order-form";
+import { CreateOrderDialog } from "./create-order-dialog";
 import { PedidosTabs } from "./pedidos-tabs";
 import type { OrderWithDetails } from "./columns-orders";
 import { unstable_noStore as noStore } from "next/cache";
@@ -65,24 +51,11 @@ export default async function PedidosPage() {
             </p>
           </div>
 
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button className="w-full md:w-auto">
-                <Plus className="mr-2 h-4 w-4" />
-                Novo Pedido
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Criar Pedido</DialogTitle>
-              </DialogHeader>
-              <OrderForm
-                clients={clients}
-                weights={weights}
-                bagTypes={bagTypes}
-              />
-            </DialogContent>
-          </Dialog>
+          <CreateOrderDialog
+            clients={clients}
+            weights={weights}
+            bagTypes={bagTypes}
+          />
         </div>
 
         {/* Summary Cards */}
