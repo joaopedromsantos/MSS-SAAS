@@ -3,11 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { FinanceiroTabs } from "./financeiro-tabs";
 import type { BillingOrder } from "./types";
-import { unstable_noStore as noStore } from "next/cache";
 import { Suspense } from "react";
 
 export default async function FinanceiroPage() {
-  noStore();
   const supabase = await createClient();
 
   const [ordersRes, clientsRes, weightsRes, bagTypesRes] = await Promise.all([

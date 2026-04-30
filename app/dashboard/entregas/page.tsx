@@ -3,7 +3,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { EntregasTabs } from "./entregas-tabs";
 import type { DeliveryOrder } from "./columns-entregas";
-import { unstable_noStore as noStore } from "next/cache";
 import { Suspense } from "react";
 
 function isOverdue(order: DeliveryOrder, now: Date): boolean {
@@ -16,7 +15,6 @@ function isOverdue(order: DeliveryOrder, now: Date): boolean {
 }
 
 export default async function EntregasPage() {
-  noStore();
   const supabase = await createClient();
 
   const [ordersRes, clientsRes, weightsRes, bagTypesRes] = await Promise.all([

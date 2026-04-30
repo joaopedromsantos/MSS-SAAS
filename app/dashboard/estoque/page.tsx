@@ -13,10 +13,8 @@ import { MovementForm } from "./movement-form";
 import { EstoqueTabs } from "./estoque-tabs";
 import type { ConsolidatedInventory } from "@/types/database";
 import type { MovementWithDetails } from "./columns-movements";
-import { unstable_noStore as noStore } from "next/cache";
 
 export default async function EstoquePage() {
-  noStore();
   const supabase = await createClient();
 
   const [consolidatedRes, movementsRes, clientsRes, weightsRes, bagTypesRes] =

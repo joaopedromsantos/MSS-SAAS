@@ -4,11 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { CreateOrderDialog } from "./create-order-dialog";
 import { PedidosTabs } from "./pedidos-tabs";
 import type { OrderWithDetails } from "./columns-orders";
-import { unstable_noStore as noStore } from "next/cache";
 import { Suspense } from "react";
 
 export default async function PedidosPage() {
-  noStore();
   const supabase = await createClient();
 
   const [ordersRes, clientsRes, weightsRes, bagTypesRes] = await Promise.all([

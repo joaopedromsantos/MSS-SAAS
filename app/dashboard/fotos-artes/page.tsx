@@ -1,7 +1,6 @@
 import { FileImage, Image as ImageIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
-import { unstable_noStore as noStore } from "next/cache";
 import { Suspense } from "react";
 
 import { FotosArtesTabs } from "./fotos-artes-tabs";
@@ -37,7 +36,6 @@ function toGalleryItem(
 }
 
 export default async function FotosArtesPage() {
-  noStore();
   const supabase = await createClient();
 
   const [ordersRes, clientsRes, weightsRes, bagTypesRes] = await Promise.all([
