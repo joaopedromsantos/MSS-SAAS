@@ -5,6 +5,7 @@ import {
   createOrderSchema,
   updateOrderSchema,
   updateProductionStatusSchema,
+  updateDeliveryStatusSchema,
 } from "@/lib/validations";
 import type { Order } from "@/types/database";
 import { revalidatePath } from "next/cache";
@@ -321,6 +322,53 @@ export async function getOrdersByProductionStatus(
     }
 
     return { success: true, data: data || [] };
+  } catch (error) {
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "An unexpected error occurred",
+    };
+  }
+}
+
+/**
+ * Mark an order as delivered (or revert delivery)
+ */
+export async function markAsDelivered(
+  id: string,
+  input?: unknown,
+): Promise<ActionResult<Order>> {
+  try {
+    const validated = updateDeliveryStatusSchema.safeParse(input ?? {});
+    if (!validated.success) {
+      return {
+        success: false,
+        error: validated.error.issues
+          .map((e: { message: string }) => e.message)
+          .join(", "),
+      };
+    }
+
+    const supabase = await createClient();
+
+    const deliveredAt =
+      validated.data.delivered_at === null
+        ? null
+        : validated.data.delivered_at ?? new Date().toISOString();
+
+    const { data, error } = await supabase
+      .from("orders")
+      .update({ delivered_at: deliveredAt })
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath("/");
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,

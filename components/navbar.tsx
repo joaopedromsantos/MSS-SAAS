@@ -13,6 +13,7 @@ import {
   ClipboardList,
   DollarSign,
   ImageIcon,
+  Truck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,6 +84,14 @@ export function Navbar() {
             >
               <DollarSign size={18} />
               Financeiro
+            </Link>
+
+            <Link
+              href="/dashboard/entregas"
+              className="flex items-center gap-2 text-foreground hover:text-primary transition"
+            >
+              <Truck size={18} />
+              Entregas
             </Link>
 
             <Link
@@ -204,6 +213,15 @@ export function Navbar() {
             >
               <DollarSign size={18} />
               Financeiro
+            </Link>
+
+            <Link
+              href="/dashboard/entregas"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-foreground hover:bg-accent transition"
+              onClick={() => setIsOpen(false)}
+            >
+              <Truck size={18} />
+              Entregas
             </Link>
 
             <Link

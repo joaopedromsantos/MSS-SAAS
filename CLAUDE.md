@@ -255,13 +255,13 @@ Novo módulo/página/rota dedicado, que buscará do storage do s3 as fotos das s
 
 ### 🚚 FASE 9: NOVO MÓDULO - ENTREGAS (LOGÍSTICA)
 Novo módulo para controlar entregas
-- [ ] criar página/rota de entregas
-- [ ] separar em TABs: Pendente | Atrasada | Entregue
-- [ ] mostrar pedidos pendentes de entrega
-- [ ] mostrar pedidos atrasados (verificar regra de cálculo)
-- [ ] mostrar pedidos já entregues
-- [ ] permitir motorista/usuário marcar como entregue
-- [ ] ao marcar entregue, sair da tab "Pendente" e ir para "Entregue"
+- [x] criar página/rota de entregas
+- [x] separar em TABs: Pendente | Atrasada | Entregue
+- [x] mostrar pedidos pendentes de entrega
+- [x] mostrar pedidos atrasados (verificar regra de cálculo)
+- [x] mostrar pedidos já entregues
+- [x] permitir motorista/usuário marcar como entregue
+- [x] ao marcar entregue, sair da tab "Pendente" e ir para "Entregue"
 
 ### 🚚 FASE 10: AJUSTES FINOS
 - [ ] permitir upload de múltiplas fotos (ex: foto da sacaria pronta + foto do processo de produção) EM UM MESMO PEDIDO(ART) E TAMBÉM AO CONCLUIR O PEDIDO

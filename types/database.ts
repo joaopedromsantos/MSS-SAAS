@@ -56,7 +56,8 @@ export interface Order {
   oic: string | null;
   quantity: number;
   order_date: string; // ISO timestamp
-  delivery_date: string | null; // ISO timestamp
+  delivery_date: string | null; // ISO timestamp — data prevista de entrega
+  delivered_at: string | null; // ISO timestamp — quando foi efetivamente entregue
   is_billed: boolean;
   billed_nf: string | null;
   billed_at: string | null; // ISO timestamp — quando foi cobrado

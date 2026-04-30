@@ -90,6 +90,7 @@ export const createOrderSchema = z.object({
   quantity: z.number().int().positive("Quantity must be greater than 0"),
   order_date: z.string().datetime().optional(),
   delivery_date: z.string().datetime().optional().nullable(),
+  delivered_at: z.string().datetime().optional().nullable(),
   is_billed: z.boolean().optional().default(false),
   billed_nf: z.string().trim().optional().nullable(),
   email: z.string().trim().optional().nullable(),
@@ -115,6 +116,7 @@ export const updateOrderSchema = z.object({
     .optional(),
   order_date: z.string().datetime().optional(),
   delivery_date: z.string().datetime().optional().nullable(),
+  delivered_at: z.string().datetime().optional().nullable(),
   is_billed: z.boolean().optional(),
   billed_nf: z.string().trim().optional().nullable(),
   email: z.string().trim().optional().nullable(),
@@ -138,6 +140,10 @@ export const updateProductionStatusSchema = z.object({
   production_completed_at: z.string().datetime().optional().nullable(),
 });
 
+export const updateDeliveryStatusSchema = z.object({
+  delivered_at: z.string().datetime().optional().nullable(),
+});
+
 export const updateBillingStatusSchema = z.object({
   order_ids: z
     .array(z.uuid("Invalid order ID"))
@@ -153,4 +159,7 @@ export type UpdateProductionStatusInput = z.infer<
 >;
 export type UpdateBillingStatusInput = z.infer<
   typeof updateBillingStatusSchema
+>;
+export type UpdateDeliveryStatusInput = z.infer<
+  typeof updateDeliveryStatusSchema
 >;
