@@ -4,7 +4,6 @@ import { createClient } from "@/lib/supabase/server";
 import { CreateOrderDialog } from "./create-order-dialog";
 import { PedidosTabs } from "./pedidos-tabs";
 import type { OrderWithDetails } from "./columns-orders";
-import { Suspense } from "react";
 
 export default async function PedidosPage() {
   const supabase = await createClient();
@@ -21,6 +20,14 @@ export default async function PedidosPage() {
     supabase.from("bag_types").select("id, name").order("name"),
   ]);
 
+  console.log("3. Buscas finalizadas! Verificando erros...");
+  
+  // VERIFICAÇÃO DE ERROS AQUI:
+  if (ordersRes.error) console.error("Erro em Orders:", ordersRes.error);
+  if (clientsRes.error) console.error("Erro em Clients:", clientsRes.error);
+  if (weightsRes.error) console.error("Erro em Weights:", weightsRes.error);
+  if (bagTypesRes.error) console.error("Erro em BagTypes:", bagTypesRes.error);
+
   const orders = (ordersRes.data ?? []) as OrderWithDetails[];
   const clients = clientsRes.data ?? [];
   const weights = weightsRes.data ?? [];
@@ -36,8 +43,7 @@ export default async function PedidosPage() {
   const billedOrders = orders.filter((o) => o.is_billed).length;
 
   return (
-    <Suspense fallback={<div>Carregando...</div>}>
-      <div className="w-full px-4 py-10 md:container md:mx-auto space-y-6">
+    <div className="w-full px-4 py-10 md:container md:mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
@@ -117,6 +123,5 @@ export default async function PedidosPage() {
 
         <PedidosTabs orders={orders} lookup={{ clients, weights, bagTypes }} />
       </div>
-    </Suspense>
   );
 }

@@ -3,7 +3,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { EntregasTabs } from "./entregas-tabs";
 import type { DeliveryOrder } from "./columns-entregas";
-import { Suspense } from "react";
 
 function isOverdue(order: DeliveryOrder, now: Date): boolean {
   if (order.delivered_at) return false;
@@ -43,8 +42,7 @@ export default async function EntregasPage() {
   const delivered = orders.filter((o) => !!o.delivered_at);
 
   return (
-    <Suspense fallback={<div>Carregando...</div>}>
-      <div className="w-full px-4 py-10 md:container md:mx-auto space-y-6">
+    <div className="w-full px-4 py-10 md:container md:mx-auto space-y-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
             Entregas
@@ -119,6 +117,5 @@ export default async function EntregasPage() {
           lookup={{ clients, weights, bagTypes }}
         />
       </div>
-    </Suspense>
   );
 }

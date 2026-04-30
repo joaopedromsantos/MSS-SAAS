@@ -1,7 +1,6 @@
 import { FileImage, Image as ImageIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
-import { Suspense } from "react";
 
 import { FotosArtesTabs } from "./fotos-artes-tabs";
 import type { GalleryItem } from "./types";
@@ -69,8 +68,7 @@ export default async function FotosArtesPage() {
   };
 
   return (
-    <Suspense fallback={<div>Carregando...</div>}>
-      <div className="w-full px-4 py-10 md:container md:mx-auto space-y-6">
+    <div className="w-full px-4 py-10 md:container md:mx-auto space-y-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
             Fotos e Artes
@@ -119,6 +117,5 @@ export default async function FotosArtesPage() {
 
         <FotosArtesTabs fotos={fotos} artes={artes} lookup={lookup} />
       </div>
-    </Suspense>
   );
 }
