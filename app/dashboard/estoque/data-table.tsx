@@ -75,13 +75,18 @@ export const dateRangeFilterFn: FilterFn<unknown> = (
   if (Number.isNaN(date.getTime())) return false;
 
   const ts = date.getTime();
-  if (from) {
-    const startTs = new Date(from);
+  // Quando apenas `from` ou `to` existe, tratamos como "somente esse dia",
+  // não como "a partir de" ou "até". Range sempre fechado.
+  const startSource = from ?? to;
+  const endSource = to ?? from;
+
+  if (startSource) {
+    const startTs = new Date(startSource);
     startTs.setHours(0, 0, 0, 0);
     if (ts < startTs.getTime()) return false;
   }
-  if (to) {
-    const endTs = new Date(to);
+  if (endSource) {
+    const endTs = new Date(endSource);
     endTs.setHours(23, 59, 59, 999);
     if (ts > endTs.getTime()) return false;
   }

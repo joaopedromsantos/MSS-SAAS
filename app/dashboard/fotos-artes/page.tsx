@@ -10,8 +10,8 @@ type OrderRow = {
   order_date: string;
   oic: string | null;
   quantity: number;
-  artwork_url: string | null;
-  production_photo_url: string | null;
+  artwork_urls: string[] | null;
+  production_photo_urls: string[] | null;
   client: { id: string; name: string } | null;
   weight: { id: string; name: string } | null;
   bag_type: { id: string; name: string } | null;
@@ -21,9 +21,10 @@ function toGalleryItem(
   row: OrderRow,
   url: string,
   suffix: string,
+  idx: number,
 ): GalleryItem {
   return {
-    id: `${row.id}-${suffix}`,
+    id: `${row.id}-${suffix}-${idx}`,
     url,
     order_date: row.order_date,
     client_name: row.client?.name ?? "—",
@@ -41,10 +42,9 @@ export default async function FotosArtesPage() {
     supabase
       .from("orders")
       .select(
-        `id, order_date, oic, quantity, artwork_url, production_photo_url,
+        `id, order_date, oic, quantity, artwork_urls, production_photo_urls,
          client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
       )
-      .or("artwork_url.not.is.null,production_photo_url.not.is.null")
       .order("order_date", { ascending: false }),
     supabase.from("clients").select("id, name").order("name"),
     supabase.from("weights").select("id, name").order("name"),
@@ -53,13 +53,17 @@ export default async function FotosArtesPage() {
 
   const orders = (ordersRes.data ?? []) as unknown as OrderRow[];
 
-  const fotos: GalleryItem[] = orders
-    .filter((o) => !!o.production_photo_url)
-    .map((o) => toGalleryItem(o, o.production_photo_url!, "foto"));
+  const fotos: GalleryItem[] = orders.flatMap((o) =>
+    (o.production_photo_urls ?? []).map((url, idx) =>
+      toGalleryItem(o, url, "foto", idx),
+    ),
+  );
 
-  const artes: GalleryItem[] = orders
-    .filter((o) => !!o.artwork_url)
-    .map((o) => toGalleryItem(o, o.artwork_url!, "arte"));
+  const artes: GalleryItem[] = orders.flatMap((o) =>
+    (o.artwork_urls ?? []).map((url, idx) =>
+      toGalleryItem(o, url, "arte", idx),
+    ),
+  );
 
   const lookup = {
     clients: clientsRes.data ?? [],

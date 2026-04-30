@@ -264,6 +264,14 @@ Novo módulo para controlar entregas
 - [x] ao marcar entregue, sair da tab "Pendente" e ir para "Entregue"
 
 ### 🚚 FASE 10: AJUSTES FINOS
-- [ ] permitir upload de múltiplas fotos (ex: foto da sacaria pronta + foto do processo de produção) EM UM MESMO PEDIDO(ART) E TAMBÉM AO CONCLUIR O PEDIDO
-- [ ] Nos filtros de Data se for selecionada um dia só no range significa que é somente desse dia, não um range (ex: 01/01/2024 a 01/01/2024 = somente pedidos do dia 01/01/2024), ou seja, não existe o apartir de ou até o
-- [ ] Na tabela de Cobranças emitidas - Financeiro, assim como você pode selecionar uma linha e gerar uma cobrança você pode selecionar uma linha em coibranças emitidas e voltar a pendente, ou seja, retirar a cobrança (ex: erro na geração da cobrança, ou cliente desistiu, ou qualquer outro motivo que faça com que a cobrança precise ser retirada)
+- [x] permitir upload de múltiplas fotos (ex: foto da sacaria pronta + foto do processo de produção) EM UM MESMO PEDIDO(ART) E TAMBÉM AO CONCLUIR O PEDIDO - crie também o script para rodar no banco conforme alterações — script SQL em `supabase/migrations/0001_multi_photos.sql`
+- [x] com a permissão de upload de mais de um arquivo em ambos os casos, página fotos e artes mostra cada arquivo individualmente na galeria; exportação separa links por vírgula (TXT/CSV) e exibe múltiplas thumbnails no PDF
+- [x] Nos filtros de Data se for selecionada um dia só no range significa que é somente desse dia, não um range (ex: 01/01/2024 a 01/01/2024 = somente pedidos do dia 01/01/2024), ou seja, não existe o apartir de ou até o
+- [x] Na tabela de Cobranças emitidas - Financeiro, assim como você pode selecionar uma linha e gerar uma cobrança você pode selecionar uma linha em coibranças emitidas e voltar a pendente, ou seja, retirar a cobrança (ex: erro na geração da cobrança, ou cliente desistiu, ou qualquer outro motivo que faça com que a cobrança precise ser retirada)
+
+### 🚚 FASE 11: AUTORIZAÇÃO E AUTENTICAÇÃO
+[ ] Implementar controle de acesso baseado em roles (ADMIN, GERENTE, USER, MOTORISTA)
+[ ] Proteção de rotas no Next.js usando middleware para validar role do usuário
+[ ] Restringir ações (ex: criação de pedido, movimentação de estoque) conforme role
+[ ] Implementar trigger no supabase
+[ ] Esconder funcionalidades UI para usuários sem permissão (ex: botões de criar pedido, editar estoque)

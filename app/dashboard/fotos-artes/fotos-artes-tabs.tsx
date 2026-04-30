@@ -52,13 +52,16 @@ function applyFilters(
       const itemDate = new Date(item.order_date);
       if (Number.isNaN(itemDate.getTime())) return false;
       const ts = itemDate.getTime();
-      if (filters.dateRange.from) {
-        const start = new Date(filters.dateRange.from);
+      // Quando apenas `from` ou `to` existe, tratamos como "somente esse dia"
+      const startSource = filters.dateRange.from ?? filters.dateRange.to;
+      const endSource = filters.dateRange.to ?? filters.dateRange.from;
+      if (startSource) {
+        const start = new Date(startSource);
         start.setHours(0, 0, 0, 0);
         if (ts < start.getTime()) return false;
       }
-      if (filters.dateRange.to) {
-        const end = new Date(filters.dateRange.to);
+      if (endSource) {
+        const end = new Date(endSource);
         end.setHours(23, 59, 59, 999);
         if (ts > end.getTime()) return false;
       }

@@ -172,18 +172,25 @@ function BillingOrderViewModal({ order }: { order: BillingOrder }) {
           </div>
         )}
       </dl>
-      {order.artwork_url && (
+      {order.artwork_urls.length > 0 && (
         <div className="pt-2 border-t">
-          <p className="text-muted-foreground text-xs mb-1">Arte</p>
-          <a
-            href={order.artwork_url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
-          >
-            <FileImage className="h-3.5 w-3.5" />
-            Abrir arte
-          </a>
+          <p className="text-muted-foreground text-xs mb-1">
+            Artes ({order.artwork_urls.length})
+          </p>
+          <div className="flex flex-col gap-1">
+            {order.artwork_urls.map((url, idx) => (
+              <a
+                key={url}
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
+              >
+                <FileImage className="h-3.5 w-3.5" />
+                Abrir arte {idx + 1}
+              </a>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -233,6 +240,7 @@ export const pendingColumns: ColumnDef<BillingOrder>[] = [
 ];
 
 export const billedColumns: ColumnDef<BillingOrder>[] = [
+  selectColumn,
   ...baseColumns,
   {
     accessorKey: "billed_nf",

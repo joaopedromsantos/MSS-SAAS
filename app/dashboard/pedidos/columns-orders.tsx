@@ -49,8 +49,8 @@ export type OrderWithDetails = {
   billed_at: string | null;
   email: string | null;
   notes: string | null;
-  artwork_url: string | null;
-  production_photo_url: string | null;
+  artwork_urls: string[];
+  production_photo_urls: string[];
   production_status: "PENDING" | "COMPLETED";
   client: { id: string; name: string } | null;
   weight: { id: string; name: string } | null;
@@ -148,36 +148,49 @@ function OrderViewModal({ order }: { order: OrderWithDetails }) {
         )}
       </dl>
 
-      {(order.artwork_url || order.production_photo_url) && (
+      {(order.artwork_urls.length > 0 ||
+        order.production_photo_urls.length > 0) && (
         <div className="space-y-2 pt-2 border-t">
-          {order.artwork_url && (
-            <div>
-              <p className="text-muted-foreground text-xs mb-1">Arte</p>
-              <a
-                href={order.artwork_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
-              >
-                <FileImage className="h-3.5 w-3.5" />
-                Abrir arte
-              </a>
-            </div>
-          )}
-          {order.production_photo_url && (
+          {order.artwork_urls.length > 0 && (
             <div>
               <p className="text-muted-foreground text-xs mb-1">
-                Foto da produção
+                Artes ({order.artwork_urls.length})
               </p>
-              <a
-                href={order.production_photo_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
-              >
-                <ImageIcon className="h-3.5 w-3.5" />
-                Abrir foto
-              </a>
+              <div className="flex flex-col gap-1">
+                {order.artwork_urls.map((url, idx) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
+                  >
+                    <FileImage className="h-3.5 w-3.5" />
+                    Abrir arte {idx + 1}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+          {order.production_photo_urls.length > 0 && (
+            <div>
+              <p className="text-muted-foreground text-xs mb-1">
+                Fotos da produção ({order.production_photo_urls.length})
+              </p>
+              <div className="flex flex-col gap-1">
+                {order.production_photo_urls.map((url, idx) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    Abrir foto {idx + 1}
+                  </a>
+                ))}
+              </div>
             </div>
           )}
         </div>

@@ -95,12 +95,14 @@ export const createOrderSchema = z.object({
   billed_nf: z.string().trim().optional().nullable(),
   email: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
-  artwork_url: z.string().url("Invalid URL format").optional().nullable(),
-  production_photo_url: z
-    .string()
-    .url("Invalid URL format")
+  artwork_urls: z
+    .array(z.string().url("Invalid URL format"))
     .optional()
-    .nullable(),
+    .default([]),
+  production_photo_urls: z
+    .array(z.string().url("Invalid URL format"))
+    .optional()
+    .default([]),
   production_status: productionStatusTypeSchema.optional().default("PENDING"),
 });
 
@@ -121,22 +123,18 @@ export const updateOrderSchema = z.object({
   billed_nf: z.string().trim().optional().nullable(),
   email: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
-  artwork_url: z.string().url("Invalid URL format").optional().nullable(),
-  production_photo_url: z
-    .string()
-    .url("Invalid URL format")
-    .optional()
-    .nullable(),
+  artwork_urls: z.array(z.string().url("Invalid URL format")).optional(),
+  production_photo_urls: z
+    .array(z.string().url("Invalid URL format"))
+    .optional(),
   production_status: productionStatusTypeSchema.optional(),
 });
 
 export const updateProductionStatusSchema = z.object({
   production_status: productionStatusTypeSchema,
-  production_photo_url: z
-    .string()
-    .url("Invalid URL format")
-    .optional()
-    .nullable(),
+  production_photo_urls: z
+    .array(z.string().url("Invalid URL format"))
+    .optional(),
   production_completed_at: z.string().datetime().optional().nullable(),
 });
 

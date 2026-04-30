@@ -70,6 +70,11 @@ function safeFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9_-]+/g, "_");
 }
 
+function joinUrls(urls: string[] | null | undefined): string {
+  if (!urls || urls.length === 0) return "—";
+  return urls.join(", ");
+}
+
 function buildTxt(orders: BillingOrder[], billedAt: Date): Blob {
   const clientName = orders[0]?.client?.name ?? "—";
   const lines: string[] = [];
@@ -86,7 +91,7 @@ function buildTxt(orders: BillingOrder[], billedAt: Date): Blob {
       "TIPO".padEnd(20),
       "OIC".padEnd(10),
       "QTD".padStart(8),
-      "FOTO",
+      "FOTOS",
     ].join(" | "),
   );
   lines.push("-".repeat(120));
@@ -101,7 +106,7 @@ function buildTxt(orders: BillingOrder[], billedAt: Date): Blob {
         (o.bag_type?.name ?? "—").slice(0, 20).padEnd(20),
         (o.oic ?? "—").slice(0, 10).padEnd(10),
         String(o.quantity ?? 0).padStart(8),
-        o.production_photo_url ?? "—",
+        joinUrls(o.production_photo_urls),
       ].join(" | "),
     );
   }
@@ -127,7 +132,7 @@ function buildCsv(orders: BillingOrder[], billedAt: Date): Blob {
     "OIC",
     "Quantidade",
     "Entrega",
-    "Foto Sacaria",
+    "Fotos Sacaria",
   ];
   const rows = orders.map((o) =>
     [
@@ -139,7 +144,7 @@ function buildCsv(orders: BillingOrder[], billedAt: Date): Blob {
       o.oic ?? "",
       String(o.quantity ?? 0),
       formatDate(o.delivery_date),
-      o.production_photo_url ?? "",
+      (o.production_photo_urls ?? []).join(", "),
     ]
       .map(escapeCsv)
       .join(";"),
@@ -168,12 +173,18 @@ function buildPdfHtml(orders: BillingOrder[], billedAt: Date): string {
   const totalQty = orders.reduce((acc, o) => acc + (o.quantity ?? 0), 0);
   const rows = orders
     .map((o) => {
-      const photoUrl = o.production_photo_url;
-      const photoCell = photoUrl
-        ? `<a href="${escapeHtml(photoUrl)}" target="_blank" rel="noreferrer">
-             <img src="${escapeHtml(photoUrl)}" alt="Foto sacaria" class="thumb" />
-           </a>`
-        : "—";
+      const urls = o.production_photo_urls ?? [];
+      const photoCell =
+        urls.length === 0
+          ? "—"
+          : urls
+              .map(
+                (u) =>
+                  `<a href="${escapeHtml(u)}" target="_blank" rel="noreferrer">
+                     <img src="${escapeHtml(u)}" alt="Foto sacaria" class="thumb" />
+                   </a>`,
+              )
+              .join(" ");
       return `
         <tr>
           <td>${formatDate(o.order_date)}</td>
@@ -200,8 +211,9 @@ function buildPdfHtml(orders: BillingOrder[], billedAt: Date): string {
   th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: middle; }
   th { background: #f4f4f5; }
   tfoot td { font-weight: bold; background: #fafafa; }
-  .photo-cell { width: 90px; text-align: center; }
-  .thumb { max-width: 80px; max-height: 80px; object-fit: cover; border: 1px solid #e5e7eb; border-radius: 4px; background: #fafafa; }
+  .photo-cell { width: 200px; text-align: center; }
+  .photo-cell a { display: inline-block; margin: 2px; }
+  .thumb { max-width: 60px; max-height: 60px; object-fit: cover; border: 1px solid #e5e7eb; border-radius: 4px; background: #fafafa; }
   @media print { .no-print { display: none } body { padding: 0 } }
 </style>
 </head>

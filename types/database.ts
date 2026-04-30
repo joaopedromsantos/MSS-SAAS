@@ -63,8 +63,8 @@ export interface Order {
   billed_at: string | null; // ISO timestamp — quando foi cobrado
   email: string | null;
   notes: string | null;
-  artwork_url: string | null;
-  production_photo_url: string | null;
+  artwork_urls: string[];
+  production_photo_urls: string[];
   production_status: ProductionStatusType;
   production_completed_at: string | null; // ISO timestamp — quando produção foi concluída
 }

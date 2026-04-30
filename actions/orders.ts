@@ -142,8 +142,8 @@ export async function createOrder(
       billed_nf: validated.data.billed_nf || null,
       email: validated.data.email || null,
       notes: validated.data.notes || null,
-      artwork_url: validated.data.artwork_url || null,
-      production_photo_url: validated.data.production_photo_url || null,
+      artwork_urls: validated.data.artwork_urls ?? [],
+      production_photo_urls: validated.data.production_photo_urls ?? [],
       production_status: validated.data.production_status || "PENDING",
     };
 
@@ -237,16 +237,15 @@ export async function updateProductionStatus(
       Pick<
         Order,
         | "production_status"
-        | "production_photo_url"
+        | "production_photo_urls"
         | "production_completed_at"
       >
     > = {
       production_status: validated.data.production_status,
     };
 
-    // Only include production_photo_url if provided
-    if (validated.data.production_photo_url !== undefined) {
-      updateData.production_photo_url = validated.data.production_photo_url;
+    if (validated.data.production_photo_urls !== undefined) {
+      updateData.production_photo_urls = validated.data.production_photo_urls;
     }
 
     if (validated.data.production_completed_at !== undefined) {

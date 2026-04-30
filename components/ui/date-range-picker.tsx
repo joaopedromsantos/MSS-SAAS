@@ -22,16 +22,28 @@ interface DateRangePickerProps {
   className?: string;
 }
 
+function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
 function formatRange(range: DateRange | undefined): string {
   if (!range?.from && !range?.to) return "";
+  // Quando apenas um dos extremos é informado (ou ambos no mesmo dia),
+  // mostramos apenas a data do dia — não há "a partir de" nem "até".
+  const single = range.from && (!range.to || isSameDay(range.from, range.to));
+  const onlyTo = !range.from && range.to;
+  if (single && range.from) {
+    return format(range.from, "dd/MM/yyyy", { locale: ptBR });
+  }
+  if (onlyTo && range.to) {
+    return format(range.to, "dd/MM/yyyy", { locale: ptBR });
+  }
   if (range.from && range.to) {
     return `${format(range.from, "dd/MM/yyyy", { locale: ptBR })} – ${format(range.to, "dd/MM/yyyy", { locale: ptBR })}`;
-  }
-  if (range.from) {
-    return `A partir de ${format(range.from, "dd/MM/yyyy", { locale: ptBR })}`;
-  }
-  if (range.to) {
-    return `Até ${format(range.to, "dd/MM/yyyy", { locale: ptBR })}`;
   }
   return "";
 }

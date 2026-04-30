@@ -28,94 +28,106 @@ function toIsoDate(value: string): string | null {
   return new Date(`${value}T00:00:00.000Z`).toISOString();
 }
 
+function pathFromPublicUrl(url: string): string | null {
+  const marker = `/${STORAGE_BUCKET}/`;
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  return url.slice(idx + marker.length).split("?")[0];
+}
+
 export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isUploading, setIsUploading] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [photoPath, setPhotoPath] = useState<string | null>(null);
-  const [photoFileName, setPhotoFileName] = useState<string | null>(null);
+  const [removingUrl, setRemovingUrl] = useState<string | null>(null);
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [completedDate, setCompletedDate] = useState<string>(todayDateInput());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  async function handlePhotoUpload(file: File) {
+  async function uploadSingleFile(file: File): Promise<string | null> {
     if (file.size > 25 * 1024 * 1024) {
-      toast.error("Arquivo maior que 25 MB. Reduza o tamanho e tente novamente.");
-      return;
+      toast.error(
+        `"${file.name}" maior que 25 MB. Reduza o tamanho e tente novamente.`,
+      );
+      return null;
     }
+    const supabase = createBrowserClient();
+    const ext = (file.name.split(".").pop() ?? "bin").toLowerCase();
+    const path = `producao/${orderId}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type || undefined,
+      });
+
+    if (uploadError) {
+      console.error("[producao:upload]", uploadError);
+      toast.error(
+        `Erro ao enviar "${file.name}": ${uploadError.message}. ` +
+          "Verifique se o bucket 'anexos_pedidos' tem políticas de upload.",
+      );
+      return null;
+    }
+
+    const { data: publicData } = supabase.storage
+      .from(STORAGE_BUCKET)
+      .getPublicUrl(path);
+
+    if (!publicData?.publicUrl) {
+      toast.error(
+        "Upload feito, mas não foi possível obter URL pública. " +
+          "Confirme se o bucket 'anexos_pedidos' está marcado como público.",
+      );
+      return null;
+    }
+    return publicData.publicUrl;
+  }
+
+  async function handlePhotoUpload(files: FileList) {
+    const list = Array.from(files);
+    if (list.length === 0) return;
     setIsUploading(true);
     try {
-      const supabase = createBrowserClient();
-      const ext = (file.name.split(".").pop() ?? "bin").toLowerCase();
-      const path = `producao/${orderId}/${Date.now()}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from(STORAGE_BUCKET)
-        .upload(path, file, {
-          cacheControl: "3600",
-          upsert: true,
-          contentType: file.type || undefined,
-        });
-
-      if (uploadError) {
-        console.error("[producao:upload]", uploadError);
-        toast.error(
-          `Erro ao enviar foto: ${uploadError.message}. ` +
-            "Verifique se o bucket 'anexos_pedidos' existe e tem políticas de upload no Supabase.",
-        );
-        return;
+      const uploaded: string[] = [];
+      for (const file of list) {
+        const url = await uploadSingleFile(file);
+        if (url) uploaded.push(url);
       }
-
-      const { data: publicData } = supabase.storage
-        .from(STORAGE_BUCKET)
-        .getPublicUrl(path);
-
-      if (!publicData?.publicUrl) {
-        toast.error(
-          "Upload feito, mas não foi possível obter URL pública. " +
-            "Confirme se o bucket 'anexos_pedidos' está marcado como público.",
+      if (uploaded.length > 0) {
+        setPhotoUrls((prev) => [...prev, ...uploaded]);
+        toast.success(
+          uploaded.length === 1
+            ? "Foto enviada!"
+            : `${uploaded.length} fotos enviadas!`,
         );
-        return;
       }
-
-      setPhotoUrl(publicData.publicUrl);
-      setPhotoPath(path);
-      setPhotoFileName(file.name);
-      toast.success("Foto enviada!");
-    } catch (err) {
-      console.error("[producao:upload:exception]", err);
-      toast.error(
-        err instanceof Error
-          ? `Erro inesperado ao enviar foto: ${err.message}`
-          : "Erro inesperado ao enviar foto.",
-      );
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
-  async function handleRemovePhoto() {
-    setIsRemoving(true);
+  async function handleRemovePhoto(url: string) {
+    setRemovingUrl(url);
     try {
-      if (photoPath) {
+      const path = pathFromPublicUrl(url);
+      if (path) {
         const supabase = createBrowserClient();
         const { error } = await supabase.storage
           .from(STORAGE_BUCKET)
-          .remove([photoPath]);
+          .remove([path]);
         if (error) {
           toast.error(`Erro ao remover foto: ${error.message}`);
           return;
         }
       }
-      setPhotoUrl(null);
-      setPhotoPath(null);
-      setPhotoFileName(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      setPhotoUrls((prev) => prev.filter((u) => u !== url));
       toast.success("Foto removida!");
     } finally {
-      setIsRemoving(false);
+      setRemovingUrl(null);
     }
   }
 
@@ -123,7 +135,7 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
     startTransition(async () => {
       const result = await updateProductionStatus(orderId, {
         production_status: "COMPLETED",
-        production_photo_url: photoUrl ?? undefined,
+        production_photo_urls: photoUrls,
         production_completed_at:
           toIsoDate(completedDate) ?? new Date().toISOString(),
       });
@@ -139,12 +151,12 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
     });
   }
 
-  const disabled = isPending || isUploading || isRemoving;
+  const disabled = isPending || isUploading || removingUrl !== null;
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Envie a foto da sacaria pronta (opcional) e marque o pedido como
+        Envie uma ou mais fotos da produção (opcional) e marque o pedido como
         concluído.
       </p>
 
@@ -160,88 +172,76 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
       </div>
 
       <div className="space-y-2">
-        <label className="text-sm font-medium">Foto da Produção</label>
+        <label className="text-sm font-medium">
+          Fotos da Produção{" "}
+          <span className="text-muted-foreground text-xs">
+            (opcional — pode enviar múltiplas)
+          </span>
+        </label>
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
+          multiple
           className="hidden"
           onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) handlePhotoUpload(file);
+            const files = e.target.files;
+            if (files && files.length > 0) handlePhotoUpload(files);
           }}
         />
 
-        {photoUrl ? (
-          <div className="rounded-md border bg-muted/30 p-3 space-y-2">
-            <a
-              href={photoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="block"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoUrl}
-                alt="Pré-visualização da foto da produção"
-                className="max-h-48 w-auto rounded border bg-white object-contain"
-                onError={(e) => {
-                  console.error("[producao:image:load_failed]", photoUrl);
-                  const img = e.currentTarget;
-                  img.style.display = "none";
-                  const fallback = img.nextElementSibling as HTMLElement | null;
-                  if (fallback) fallback.style.display = "block";
-                }}
-              />
-              <p
-                className="text-xs text-red-600"
-                style={{ display: "none" }}
-              >
-                Não foi possível carregar a pré-visualização. Verifique se o
-                bucket é público no Supabase.
-              </p>
-            </a>
-            {photoFileName && (
-              <p className="text-xs text-muted-foreground truncate">
-                {photoFileName}
-              </p>
-            )}
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="mr-2 h-4 w-4" />
-                {isUploading ? "A enviar..." : "Substituir"}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-red-600 hover:text-red-700"
-                disabled={disabled}
-                onClick={handleRemovePhoto}
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                {isRemoving ? "A remover..." : "Remover"}
-              </Button>
-            </div>
+        {photoUrls.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {photoUrls.map((url) => {
+              const removing = removingUrl === url;
+              return (
+                <div
+                  key={url}
+                  className="rounded-md border bg-muted/30 p-2 space-y-2"
+                >
+                  <a href={url} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt="Foto da produção"
+                      className="h-24 w-full rounded border bg-white object-contain"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        img.style.display = "none";
+                      }}
+                    />
+                  </a>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-full text-red-600 hover:text-red-700 text-xs"
+                    disabled={disabled}
+                    onClick={() => handleRemovePhoto(url)}
+                  >
+                    <Trash2 className="mr-1 h-3 w-3" />
+                    {removing ? "A remover..." : "Remover"}
+                  </Button>
+                </div>
+              );
+            })}
           </div>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload className="mr-2 h-4 w-4" />
-            {isUploading ? "A enviar..." : "Enviar foto"}
-          </Button>
         )}
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <Upload className="mr-2 h-4 w-4" />
+          {isUploading
+            ? "A enviar..."
+            : photoUrls.length === 0
+              ? "Enviar foto(s)"
+              : "Adicionar mais"}
+        </Button>
       </div>
 
       <div className="flex justify-end pt-2">

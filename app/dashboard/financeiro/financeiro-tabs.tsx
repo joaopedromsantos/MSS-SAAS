@@ -1,11 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Receipt } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Receipt, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { markOrdersAsUnbilled } from "@/actions/finance";
+
 import { DataTable, type FilterConfig } from "../estoque/data-table";
 import { pendingColumns, billedColumns } from "./columns-financeiro";
 import { CobrancaDialog } from "./cobranca-dialog";
@@ -28,9 +39,12 @@ export function FinanceiroTabs({
   billed,
   lookup,
 }: FinanceiroTabsProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>("pending");
   const [selectedRows, setSelectedRows] = useState<BillingOrder[]>([]);
   const [isCobrancaOpen, setIsCobrancaOpen] = useState(false);
+  const [isRevertOpen, setIsRevertOpen] = useState(false);
+  const [isReverting, startRevertTransition] = useTransition();
 
   const clientOptions = lookup.clients.map((c) => ({
     value: c.name,
@@ -70,7 +84,8 @@ export function FinanceiroTabs({
     { id: "billed", label: "Cobranças Emitidas", count: billed.length },
   ];
 
-  const canGenerate = selectedRows.length > 0;
+  const canGenerate = activeTab === "pending" && selectedRows.length > 0;
+  const canRevert = activeTab === "billed" && selectedRows.length > 0;
 
   function handleOpenCobranca() {
     if (selectedRows.length === 0) return;
@@ -83,6 +98,24 @@ export function FinanceiroTabs({
       return;
     }
     setIsCobrancaOpen(true);
+  }
+
+  function handleRevert() {
+    if (selectedRows.length === 0) return;
+    const ids = selectedRows.map((r) => r.id);
+    startRevertTransition(async () => {
+      const result = await markOrdersAsUnbilled(ids);
+      if (!result?.success) {
+        toast.error(result?.error ?? "Falha ao reverter cobrança.");
+        return;
+      }
+      toast.success(
+        `${ids.length} pedido(s) voltaram para pendente de cobrança.`,
+      );
+      setIsRevertOpen(false);
+      setSelectedRows([]);
+      setTimeout(() => router.refresh(), 200);
+    });
   }
 
   return (
@@ -122,6 +155,19 @@ export function FinanceiroTabs({
             {canGenerate ? ` (${selectedRows.length})` : ""}
           </Button>
         )}
+
+        {activeTab === "billed" && (
+          <Button
+            variant="outline"
+            onClick={() => setIsRevertOpen(true)}
+            disabled={!canRevert || isReverting}
+            className="md:w-auto"
+          >
+            <Undo2 className="mr-2 h-4 w-4" />
+            Voltar para Pendente
+            {canRevert ? ` (${selectedRows.length})` : ""}
+          </Button>
+        )}
       </div>
 
       {activeTab === "pending" ? (
@@ -140,6 +186,9 @@ export function FinanceiroTabs({
           data={billed}
           filters={sharedFilters}
           dateFilter={{ columnId: "billed_at", placeholder: "Filtrar data cobrança" }}
+          enableRowSelection
+          getRowId={(row) => row.id}
+          onSelectionChange={setSelectedRows}
         />
       )}
 
@@ -151,6 +200,32 @@ export function FinanceiroTabs({
         }}
         selectedOrders={selectedRows}
       />
+
+      <Dialog open={isRevertOpen} onOpenChange={setIsRevertOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Voltar para Pendente?</DialogTitle>
+            <DialogDescription>
+              {selectedRows.length} pedido(s) serão removidos das cobranças
+              emitidas e voltarão para pendentes. Os dados de NF e data de
+              cobrança serão limpos. Esta ação pode ser refeita gerando a
+              cobrança novamente.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              onClick={() => setIsRevertOpen(false)}
+              disabled={isReverting}
+            >
+              Cancelar
+            </Button>
+            <Button onClick={handleRevert} disabled={isReverting}>
+              {isReverting ? "A reverter..." : "Confirmar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

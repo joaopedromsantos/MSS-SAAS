@@ -41,7 +41,7 @@ const orderFormSchema = z.object({
   delivery_date: z.string().optional().nullable(),
   email: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
-  artwork_url: z.string().trim().optional().nullable(),
+  artwork_urls: z.array(z.string()),
 });
 
 type OrderFormValues = z.infer<typeof orderFormSchema>;
@@ -57,7 +57,7 @@ type OrderFormInitialData = {
   delivery_date: string | null;
   email: string | null;
   notes: string | null;
-  artwork_url: string | null;
+  artwork_urls: string[];
 };
 
 interface OrderFormProps {
@@ -91,6 +91,12 @@ function pathFromPublicUrl(url: string): string | null {
   return url.slice(idx + marker.length).split("?")[0];
 }
 
+function fileNameFromUrl(url: string): string {
+  const path = pathFromPublicUrl(url);
+  if (!path) return url.split("/").pop() ?? url;
+  return path.split("/").pop() ?? path;
+}
+
 export function OrderForm({
   clients,
   weights,
@@ -101,17 +107,7 @@ export function OrderForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isUploading, setIsUploading] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [artworkFileName, setArtworkFileName] = useState<string | null>(
-    initialData?.artwork_url
-      ? (pathFromPublicUrl(initialData.artwork_url)?.split("/").pop() ?? null)
-      : null,
-  );
-  const [artworkPath, setArtworkPath] = useState<string | null>(
-    initialData?.artwork_url
-      ? pathFromPublicUrl(initialData.artwork_url)
-      : null,
-  );
+  const [removingUrl, setRemovingUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -129,7 +125,7 @@ export function OrderForm({
           delivery_date: toDateInputValue(initialData.delivery_date),
           email: initialData.email ?? "",
           notes: initialData.notes ?? "",
-          artwork_url: initialData.artwork_url ?? "",
+          artwork_urls: initialData.artwork_urls ?? [],
         }
       : {
           client_id: "",
@@ -141,89 +137,103 @@ export function OrderForm({
           delivery_date: "",
           email: "",
           notes: "",
-          artwork_url: "",
+          artwork_urls: [],
         },
   });
 
-  async function handleArtworkUpload(file: File) {
+  async function uploadSingleFile(file: File): Promise<string | null> {
     if (file.size > 25 * 1024 * 1024) {
-      toast.error("Arquivo maior que 25 MB. Reduza o tamanho e tente novamente.");
-      return;
+      toast.error(
+        `"${file.name}" maior que 25 MB. Reduza o tamanho e tente novamente.`,
+      );
+      return null;
     }
+    const supabase = createBrowserClient();
+    const ext = (file.name.split(".").pop() ?? "bin").toLowerCase();
+    const path = `artes/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type || undefined,
+      });
+
+    if (uploadError) {
+      console.error("[arte:upload]", uploadError);
+      toast.error(
+        `Erro ao enviar "${file.name}": ${uploadError.message}. ` +
+          "Verifique se o bucket 'anexos_pedidos' tem políticas de upload.",
+      );
+      return null;
+    }
+
+    const { data: publicData } = supabase.storage
+      .from(STORAGE_BUCKET)
+      .getPublicUrl(path);
+
+    if (!publicData?.publicUrl) {
+      toast.error(
+        "Upload feito, mas não foi possível obter URL pública. " +
+          "Confirme se o bucket 'anexos_pedidos' está marcado como público.",
+      );
+      return null;
+    }
+
+    return publicData.publicUrl;
+  }
+
+  async function handleArtworkUpload(files: FileList) {
+    const list = Array.from(files);
+    if (list.length === 0) return;
     setIsUploading(true);
     try {
-      const supabase = createBrowserClient();
-      const ext = (file.name.split(".").pop() ?? "bin").toLowerCase();
-      const path = `artes/${Date.now()}-${crypto.randomUUID()}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from(STORAGE_BUCKET)
-        .upload(path, file, {
-          cacheControl: "3600",
-          upsert: false,
-          contentType: file.type || undefined,
+      const uploaded: string[] = [];
+      for (const file of list) {
+        const url = await uploadSingleFile(file);
+        if (url) uploaded.push(url);
+      }
+      if (uploaded.length > 0) {
+        const current = form.getValues("artwork_urls") ?? [];
+        form.setValue("artwork_urls", [...current, ...uploaded], {
+          shouldValidate: true,
         });
-
-      if (uploadError) {
-        console.error("[arte:upload]", uploadError);
-        toast.error(
-          `Erro ao enviar arte: ${uploadError.message}. ` +
-            "Verifique se o bucket 'anexos_pedidos' existe e tem políticas de upload no Supabase.",
+        toast.success(
+          uploaded.length === 1
+            ? "Arte enviada!"
+            : `${uploaded.length} artes enviadas!`,
         );
-        return;
       }
-
-      const { data: publicData } = supabase.storage
-        .from(STORAGE_BUCKET)
-        .getPublicUrl(path);
-
-      if (!publicData?.publicUrl) {
-        toast.error(
-          "Upload feito, mas não foi possível obter URL pública. " +
-            "Confirme se o bucket 'anexos_pedidos' está marcado como público.",
-        );
-        return;
-      }
-
-      form.setValue("artwork_url", publicData.publicUrl, {
-        shouldValidate: true,
-      });
-      setArtworkFileName(file.name);
-      setArtworkPath(path);
-      toast.success("Arte enviada!");
-    } catch (err) {
-      console.error("[arte:upload:exception]", err);
-      toast.error(
-        err instanceof Error
-          ? `Erro inesperado ao enviar arte: ${err.message}`
-          : "Erro inesperado ao enviar arte.",
-      );
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
-  async function handleRemoveArtwork() {
-    setIsRemoving(true);
+  async function handleRemoveArtwork(url: string) {
+    setRemovingUrl(url);
     try {
-      if (artworkPath) {
+      const path = pathFromPublicUrl(url);
+      if (path) {
         const supabase = createBrowserClient();
         const { error } = await supabase.storage
           .from(STORAGE_BUCKET)
-          .remove([artworkPath]);
+          .remove([path]);
         if (error) {
           toast.error(`Erro ao remover arte: ${error.message}`);
           return;
         }
       }
-      form.setValue("artwork_url", "", { shouldValidate: true });
-      setArtworkFileName(null);
-      setArtworkPath(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      const current = form.getValues("artwork_urls") ?? [];
+      form.setValue(
+        "artwork_urls",
+        current.filter((u) => u !== url),
+        { shouldValidate: true },
+      );
       toast.success("Arte removida!");
     } finally {
-      setIsRemoving(false);
+      setRemovingUrl(null);
     }
   }
 
@@ -240,7 +250,7 @@ export function OrderForm({
           delivery_date: toIsoDate(data.delivery_date),
           email: data.email?.trim() || null,
           notes: data.notes?.trim() || null,
-          artwork_url: data.artwork_url?.trim() || null,
+          artwork_urls: data.artwork_urls ?? [],
         };
 
         const isEdit = !!initialData?.id;
@@ -257,8 +267,6 @@ export function OrderForm({
 
         if (isEdit) {
           form.reset();
-          setArtworkFileName(null);
-          setArtworkPath(null);
           router.refresh();
           if (onSuccess) onSuccess();
           return;
@@ -276,12 +284,10 @@ export function OrderForm({
             delivery_date: "",
             email: "",
             notes: "",
-            artwork_url: "",
+            artwork_urls: [],
           },
           { keepErrors: false, keepDirty: false, keepTouched: false },
         );
-        setArtworkFileName(null);
-        setArtworkPath(null);
         router.refresh();
       } catch {
         toast.error("Ocorreu um erro. Tente novamente.");
@@ -289,9 +295,8 @@ export function OrderForm({
     });
   }
 
-  const artworkUrl = form.watch("artwork_url");
-  const disabled = isPending || isUploading || isRemoving;
-  const artworkIsImage = !!artworkUrl && isImageUrl(artworkUrl);
+  const artworkUrls = form.watch("artwork_urls") ?? [];
+  const disabled = isPending || isUploading || removingUrl !== null;
 
   return (
     <Form {...form}>
@@ -526,100 +531,90 @@ export function OrderForm({
 
         <FormItem>
           <FormLabel>
-            Arte{" "}
-            <span className="text-muted-foreground text-xs">(opcional)</span>
+            Artes{" "}
+            <span className="text-muted-foreground text-xs">
+              (opcional — pode enviar múltiplas)
+            </span>
           </FormLabel>
           <input
             ref={fileInputRef}
             type="file"
             accept="image/*,application/pdf"
+            multiple
             className="hidden"
             onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) handleArtworkUpload(file);
+              const files = e.target.files;
+              if (files && files.length > 0) handleArtworkUpload(files);
             }}
           />
 
-          {artworkUrl ? (
-            <div className="rounded-md border bg-muted/30 p-3 space-y-2">
-              {artworkIsImage ? (
-                <a
-                  href={artworkUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={artworkUrl}
-                    alt="Pré-visualização da arte"
-                    className="max-h-48 w-auto rounded border bg-white object-contain"
-                    onError={(e) => {
-                      console.error("[arte:image:load_failed]", artworkUrl);
-                      const img = e.currentTarget;
-                      img.style.display = "none";
-                      const fallback = img.nextElementSibling as HTMLElement | null;
-                      if (fallback) fallback.style.display = "block";
-                    }}
-                  />
-                  <p
-                    className="text-xs text-red-600"
-                    style={{ display: "none" }}
+          {artworkUrls.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {artworkUrls.map((url) => {
+                const isImage = isImageUrl(url);
+                const removing = removingUrl === url;
+                return (
+                  <div
+                    key={url}
+                    className="rounded-md border bg-muted/30 p-2 space-y-2"
                   >
-                    Não foi possível carregar a pré-visualização. Verifique se o
-                    bucket é público no Supabase.
-                  </p>
-                </a>
-              ) : (
-                <a
-                  href={artworkUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2 text-sm text-foreground hover:text-primary"
-                >
-                  <FileText className="h-5 w-5 text-muted-foreground" />
-                  <span className="truncate">
-                    {artworkFileName ?? "Ver arte"}
-                  </span>
-                </a>
-              )}
-
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={disabled}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="mr-2 h-4 w-4" />
-                  {isUploading ? "A enviar..." : "Substituir"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-red-600 hover:text-red-700"
-                  disabled={disabled}
-                  onClick={handleRemoveArtwork}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  {isRemoving ? "A remover..." : "Remover"}
-                </Button>
-              </div>
+                    {isImage ? (
+                      <a href={url} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt="Pré-visualização"
+                          className="h-24 w-full rounded border bg-white object-contain"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            img.style.display = "none";
+                          }}
+                        />
+                      </a>
+                    ) : (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex h-24 items-center justify-center gap-2 rounded border bg-white text-xs text-foreground hover:text-primary"
+                      >
+                        <FileText className="h-5 w-5 text-muted-foreground" />
+                        <span className="truncate max-w-[120px]">
+                          {fileNameFromUrl(url)}
+                        </span>
+                      </a>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 w-full text-red-600 hover:text-red-700 text-xs"
+                      disabled={disabled}
+                      onClick={() => handleRemoveArtwork(url)}
+                    >
+                      <Trash2 className="mr-1 h-3 w-3" />
+                      {removing ? "A remover..." : "Remover"}
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload className="mr-2 h-4 w-4" />
-              {isUploading ? "A enviar..." : "Enviar arte"}
-            </Button>
           )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="mr-2 h-4 w-4" />
+            {isUploading
+              ? "A enviar..."
+              : artworkUrls.length === 0
+                ? "Enviar arte(s)"
+                : "Adicionar mais"}
+          </Button>
         </FormItem>
 
         <div className="flex justify-end pt-2">
