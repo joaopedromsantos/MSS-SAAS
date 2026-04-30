@@ -4,6 +4,7 @@ import { createClient as createSupabaseClient } from "@/lib/supabase/server";
 import { createClientSchema, updateClientSchema } from "@/lib/validations";
 import type { Client } from "@/types/database";
 import { revalidatePath } from "next/cache";
+import { log } from "@/lib/audit/log";
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -11,163 +12,107 @@ type ActionResult<T = unknown> = {
   error?: string;
 };
 
-/**
- * Get all clients
- */
 export async function getClients(): Promise<ActionResult<Client[]>> {
   try {
     const supabase = await createSupabaseClient();
-
     const { data, error } = await supabase
       .from("clients")
       .select("*")
       .order("name", { ascending: true });
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
-
+    if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
   } catch (error) {
-    return {
-      success: false,
-      error:
-        error instanceof Error ? error.message : "An unexpected error occurred",
-    };
+    return { success: false, error: error instanceof Error ? error.message : "An unexpected error occurred" };
   }
 }
 
-/**
- * Get a single client by ID
- */
 export async function getClientById(id: string): Promise<ActionResult<Client>> {
   try {
     const supabase = await createSupabaseClient();
-
-    const { data, error } = await supabase
-      .from("clients")
-      .select("*")
-      .eq("id", id)
-      .single();
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
-
+    const { data, error } = await supabase.from("clients").select("*").eq("id", id).single();
+    if (error) return { success: false, error: error.message };
     return { success: true, data };
   } catch (error) {
-    return {
-      success: false,
-      error:
-        error instanceof Error ? error.message : "An unexpected error occurred",
-    };
+    return { success: false, error: error instanceof Error ? error.message : "An unexpected error occurred" };
   }
 }
 
-/**
- * Create a new client
- */
-export async function createClient(
-  input: unknown,
-): Promise<ActionResult<Client>> {
+export async function createClient(input: unknown): Promise<ActionResult<Client>> {
+  const validated = createClientSchema.safeParse(input);
+  if (!validated.success) {
+    const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
+    void log({ action: "CREATE", entity: "clients", status: "FAILED", metadata: { error, input } });
+    return { success: false, error };
+  }
+
   try {
-    // Validate input
-    const validated = createClientSchema.safeParse(input);
-    if (!validated.success) {
-      return {
-        success: false,
-        error: validated.error.issues
-          .map((e: { message: string }) => e.message)
-          .join(", "),
-      };
-    }
-
     const supabase = await createSupabaseClient();
-
-    const { data, error } = await supabase
-      .from("clients")
-      .insert(validated.data)
-      .select()
-      .single();
+    const { data, error } = await supabase.from("clients").insert(validated.data).select().single();
 
     if (error) {
+      void log({ action: "CREATE", entity: "clients", status: "FAILED", metadata: { error: error.message, input: validated.data } });
       return { success: false, error: error.message };
     }
 
+    void log({ action: "CREATE", entity: "clients", record_id: data.id, metadata: { after: data } });
     revalidatePath("/");
     return { success: true, data };
   } catch (error) {
-    return {
-      success: false,
-      error:
-        error instanceof Error ? error.message : "An unexpected error occurred",
-    };
+    const msg = error instanceof Error ? error.message : "An unexpected error occurred";
+    void log({ action: "CREATE", entity: "clients", status: "FAILED", metadata: { error: msg } });
+    return { success: false, error: msg };
   }
 }
 
-/**
- * Update an existing client
- */
-export async function updateClient(
-  id: string,
-  input: unknown,
-): Promise<ActionResult<Client>> {
-  try {
-    // Validate input
-    const validated = updateClientSchema.safeParse(input);
-    if (!validated.success) {
-      return {
-        success: false,
-        error: validated.error.issues
-          .map((e: { message: string }) => e.message)
-          .join(", "),
-      };
-    }
+export async function updateClient(id: string, input: unknown): Promise<ActionResult<Client>> {
+  const validated = updateClientSchema.safeParse(input);
+  if (!validated.success) {
+    const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
+    void log({ action: "UPDATE", entity: "clients", record_id: id, status: "FAILED", metadata: { error, input } });
+    return { success: false, error };
+  }
 
+  try {
     const supabase = await createSupabaseClient();
 
-    const { data, error } = await supabase
-      .from("clients")
-      .update(validated.data)
-      .eq("id", id)
-      .select()
-      .single();
+    const { data: before } = await supabase.from("clients").select("*").eq("id", id).single();
+
+    const { data, error } = await supabase.from("clients").update(validated.data).eq("id", id).select().single();
 
     if (error) {
+      void log({ action: "UPDATE", entity: "clients", record_id: id, status: "FAILED", metadata: { error: error.message } });
       return { success: false, error: error.message };
     }
 
+    void log({ action: "UPDATE", entity: "clients", record_id: id, metadata: { before, after: data } });
     revalidatePath("/");
     return { success: true, data };
   } catch (error) {
-    return {
-      success: false,
-      error:
-        error instanceof Error ? error.message : "An unexpected error occurred",
-    };
+    const msg = error instanceof Error ? error.message : "An unexpected error occurred";
+    void log({ action: "UPDATE", entity: "clients", record_id: id, status: "FAILED", metadata: { error: msg } });
+    return { success: false, error: msg };
   }
 }
 
-/**
- * Delete a client
- */
 export async function deleteClient(id: string): Promise<ActionResult<void>> {
   try {
     const supabase = await createSupabaseClient();
 
+    const { data: before } = await supabase.from("clients").select("*").eq("id", id).single();
+
     const { error } = await supabase.from("clients").delete().eq("id", id);
 
     if (error) {
+      void log({ action: "DELETE", entity: "clients", record_id: id, status: "FAILED", metadata: { error: error.message } });
       return { success: false, error: error.message };
     }
 
+    void log({ action: "DELETE", entity: "clients", record_id: id, metadata: { before } });
     revalidatePath("/");
     return { success: true };
   } catch (error) {
-    return {
-      success: false,
-      error:
-        error instanceof Error ? error.message : "An unexpected error occurred",
-    };
+    const msg = error instanceof Error ? error.message : "An unexpected error occurred";
+    void log({ action: "DELETE", entity: "clients", record_id: id, status: "FAILED", metadata: { error: msg } });
+    return { success: false, error: msg };
   }
 }

@@ -14,6 +14,7 @@ import {
   DollarSign,
   ImageIcon,
   Truck,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,6 +101,14 @@ export function Navbar() {
             >
               <ImageIcon size={18} />
               Fotos e Artes
+            </Link>
+
+            <Link
+              href="/admin/logs"
+              className="flex items-center gap-2 text-foreground hover:text-primary transition"
+            >
+              <ShieldCheck size={18} />
+              Logs
             </Link>
 
             {/* Settings Dropdown */}
@@ -231,6 +240,15 @@ export function Navbar() {
             >
               <ImageIcon size={18} />
               Fotos e Artes
+            </Link>
+
+            <Link
+              href="/admin/logs"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-foreground hover:bg-accent transition"
+              onClick={() => setIsOpen(false)}
+            >
+              <ShieldCheck size={18} />
+              Logs
             </Link>
 
             {/* Mobile Settings Menu */}
