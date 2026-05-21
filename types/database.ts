@@ -1,7 +1,7 @@
 // Database types for the inventory and order management system
 
 // Enums
-export type RoleType = "ADMIN" | "MANAGER" | "USER";
+export type RoleType = "ADMIN" | "MANAGER" | "USER" | "DEV";
 export type MovementType = "IN" | "OUT";
 export type ProductionStatusType = "PENDING" | "COMPLETED";
 
@@ -17,6 +17,7 @@ export interface Profile {
 export interface Client {
   id: string; // UUID
   name: string;
+  logo_url: string | null;
   created_at: string; // ISO timestamp
 }
 
