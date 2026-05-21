@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -41,12 +42,17 @@ function applyFilters(
     client?: string;
     weight?: string;
     bagType?: string;
+    oic?: string;
   },
 ): GalleryItem[] {
   return items.filter((item) => {
     if (filters.client && item.client_name !== filters.client) return false;
     if (filters.weight && item.weight_name !== filters.weight) return false;
     if (filters.bagType && item.bag_type_name !== filters.bagType) return false;
+    if (filters.oic) {
+      const q = filters.oic.trim().toLowerCase();
+      if (!item.oic || !item.oic.toLowerCase().includes(q)) return false;
+    }
 
     if (filters.dateRange?.from || filters.dateRange?.to) {
       const itemDate = new Date(item.order_date);
@@ -80,6 +86,7 @@ export function FotosArtesTabs({
   const [client, setClient] = useState<string>(ALL_VALUE);
   const [weight, setWeight] = useState<string>(ALL_VALUE);
   const [bagType, setBagType] = useState<string>(ALL_VALUE);
+  const [oic, setOic] = useState<string>("");
 
   const sourceItems = activeTab === "fotos" ? fotos : artes;
 
@@ -113,18 +120,20 @@ export function FotosArtesTabs({
         client: client === ALL_VALUE ? undefined : client,
         weight: weight === ALL_VALUE ? undefined : weight,
         bagType: bagType === ALL_VALUE ? undefined : bagType,
+        oic: oic.trim() || undefined,
       }),
-    [sourceItems, dateRange, client, weight, bagType],
+    [sourceItems, dateRange, client, weight, bagType, oic],
   );
 
-  const activeDropdownFilters = [client, weight, bagType].filter(
-    (v) => v !== ALL_VALUE,
-  ).length;
+  const activeDropdownFilters =
+    [client, weight, bagType].filter((v) => v !== ALL_VALUE).length +
+    (oic.trim() ? 1 : 0);
 
   function clearDropdownFilters() {
     setClient(ALL_VALUE);
     setWeight(ALL_VALUE);
     setBagType(ALL_VALUE);
+    setOic("");
   }
 
   const tabs: { id: Tab; label: string; count: number }[] = [
@@ -160,6 +169,18 @@ export function FotosArtesTabs({
           onChange={setDateRange}
           placeholder="Filtrar por data"
         />
+
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            OIC:
+          </span>
+          <Input
+            className="h-8 min-w-[120px] w-auto text-sm"
+            placeholder="Buscar OIC..."
+            value={oic}
+            onChange={(e) => setOic(e.target.value)}
+          />
+        </div>
 
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground whitespace-nowrap">

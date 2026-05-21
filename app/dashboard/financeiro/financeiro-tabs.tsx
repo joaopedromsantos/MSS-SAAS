@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { markOrdersAsUnbilled } from "@/actions/finance";
 
-import { DataTable, type FilterConfig } from "../estoque/data-table";
+import { DataTable, type FilterConfig, type TextFilterConfig } from "../estoque/data-table";
 import { pendingColumns, billedColumns } from "./columns-financeiro";
 import { CobrancaDialog } from "./cobranca-dialog";
 import type { BillingOrder, FinanceiroLookup } from "./types";
@@ -50,6 +50,10 @@ export function FinanceiroTabs({
     value: c.name,
     label: c.name,
   }));
+
+  const oicTextFilter: TextFilterConfig[] = [
+    { columnId: "oic", label: "OIC", placeholder: "Buscar OIC..." },
+  ];
 
   const sharedFilters: FilterConfig[] = useMemo(() => {
     const sourceOrders = activeTab === "pending" ? pending : billed;
@@ -175,6 +179,7 @@ export function FinanceiroTabs({
           columns={pendingColumns}
           data={pending}
           filters={sharedFilters}
+          textFilters={oicTextFilter}
           dateFilter={{ columnId: "order_date", placeholder: "Filtrar por data" }}
           enableRowSelection
           getRowId={(row) => row.id}
@@ -185,6 +190,7 @@ export function FinanceiroTabs({
           columns={billedColumns}
           data={billed}
           filters={sharedFilters}
+          textFilters={oicTextFilter}
           dateFilter={{ columnId: "billed_at", placeholder: "Filtrar data cobrança" }}
           enableRowSelection
           getRowId={(row) => row.id}

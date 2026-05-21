@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { ColumnDef } from "@tanstack/react-table";
 import {
+  Camera,
   Eye,
   MoreHorizontal,
   Pencil,
@@ -11,11 +12,16 @@ import {
   CheckCircle2,
   FileImage,
   Image as ImageIcon,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
-import { deleteOrder } from "@/actions/orders";
+import { deleteOrder, updateOrder } from "@/actions/orders";
+import { createClient as createBrowserClient } from "@/lib/supabase/client";
+import { compressImage } from "@/lib/image-compression";
+import { can } from "@/lib/auth/can";
+import type { RoleType } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -52,7 +58,7 @@ export type OrderWithDetails = {
   artwork_urls: string[];
   production_photo_urls: string[];
   production_status: "PENDING" | "COMPLETED";
-  client: { id: string; name: string } | null;
+  client: { id: string; name: string; logo_url?: string | null } | null;
   weight: { id: string; name: string } | null;
   bag_type: { id: string; name: string } | null;
 };
@@ -63,9 +69,59 @@ export type LookupData = {
   bagTypes: { id: string; name: string }[];
 };
 
+const STORAGE_BUCKET = "anexos_pedidos";
+
+function isImageUrl(url: string): boolean {
+  return /\.(png|jpe?g|gif|webp|svg|bmp|avif)(\?|$)/i.test(url);
+}
+
 function OrderViewModal({ order }: { order: OrderWithDetails }) {
+  const router = useRouter();
   const fmt = (v: string | null | undefined) =>
     v ? new Date(v).toLocaleDateString("pt-PT") : "—";
+
+  const [photoUrls, setPhotoUrls] = useState<string[]>(
+    order.production_photo_urls ?? [],
+  );
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  async function uploadAndSave(files: FileList) {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    setIsUploading(true);
+    try {
+      const supabase = createBrowserClient();
+      const uploaded: string[] = [];
+      for (const file of list) {
+        const compressed = await compressImage(file);
+        const ext = (compressed.name.split(".").pop() ?? "jpg").toLowerCase();
+        const path = `producao/${order.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+        const { error } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(path, compressed, { cacheControl: "3600", upsert: false, contentType: compressed.type });
+        if (error) { toast.error(`Erro: ${error.message}`); continue; }
+        const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+        if (pub?.publicUrl) uploaded.push(pub.publicUrl);
+      }
+      if (uploaded.length > 0) {
+        const merged = [...photoUrls, ...uploaded];
+        const result = await updateOrder(order.id, { production_photo_urls: merged });
+        if (result.success === false) {
+          toast.error(result.error);
+        } else {
+          setPhotoUrls(merged);
+          router.refresh();
+          toast.success(uploaded.length === 1 ? "Foto adicionada!" : `${uploaded.length} fotos adicionadas!`);
+        }
+      }
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+    }
+  }
 
   return (
     <div className="space-y-4 text-sm">
@@ -148,69 +204,122 @@ function OrderViewModal({ order }: { order: OrderWithDetails }) {
         )}
       </dl>
 
-      {(order.artwork_urls.length > 0 ||
-        order.production_photo_urls.length > 0) && (
-        <div className="space-y-2 pt-2 border-t">
-          {order.artwork_urls.length > 0 && (
-            <div>
-              <p className="text-muted-foreground text-xs mb-1">
-                Artes ({order.artwork_urls.length})
-              </p>
-              <div className="flex flex-col gap-1">
-                {order.artwork_urls.map((url, idx) => (
-                  <a
-                    key={url}
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
-                  >
-                    <FileImage className="h-3.5 w-3.5" />
-                    Abrir arte {idx + 1}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-          {order.production_photo_urls.length > 0 && (
-            <div>
-              <p className="text-muted-foreground text-xs mb-1">
-                Fotos da produção ({order.production_photo_urls.length})
-              </p>
-              <div className="flex flex-col gap-1">
-                {order.production_photo_urls.map((url, idx) => (
-                  <a
-                    key={url}
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
-                  >
-                    <ImageIcon className="h-3.5 w-3.5" />
-                    Abrir foto {idx + 1}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
+      {order.artwork_urls.length > 0 && (
+        <div className="space-y-1 pt-2 border-t">
+          <p className="text-muted-foreground text-xs">Artes ({order.artwork_urls.length})</p>
+          <div className="flex flex-col gap-1">
+            {order.artwork_urls.map((url, idx) => (
+              <a
+                key={url}
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
+              >
+                <FileImage className="h-3.5 w-3.5" />
+                Abrir arte {idx + 1}
+              </a>
+            ))}
+          </div>
         </div>
       )}
+
+      {/* Fotos de produção com thumbnails + upload */}
+      <div className="space-y-2 pt-2 border-t">
+        <p className="text-muted-foreground text-xs font-medium">
+          Fotos da produção ({photoUrls.length})
+        </p>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => e.target.files && uploadAndSave(e.target.files)}
+        />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => e.target.files && uploadAndSave(e.target.files)}
+        />
+
+        {photoUrls.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {photoUrls.map((url, idx) => (
+              <a
+                key={url}
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                title={`Foto ${idx + 1}`}
+              >
+                {isImageUrl(url) ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={url}
+                    alt={`Foto da produção ${idx + 1}`}
+                    className="h-20 w-full rounded border bg-muted object-cover"
+                    onError={(e) => { e.currentTarget.style.display = "none"; }}
+                  />
+                ) : (
+                  <div className="h-20 w-full rounded border bg-muted flex items-center justify-center">
+                    <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                )}
+              </a>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isUploading}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="mr-2 h-3.5 w-3.5" />
+            {isUploading ? "A enviar..." : "Adicionar foto"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isUploading}
+            onClick={() => cameraInputRef.current?.click()}
+          >
+            <Camera className="mr-2 h-3.5 w-3.5" />
+            Tirar foto
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
 
-const OrderActions = ({
+export const OrderActions = ({
   order,
   lookup,
+  role,
 }: {
   order: OrderWithDetails;
   lookup: LookupData;
+  role: RoleType;
 }) => {
   const router = useRouter();
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isProductionOpen, setIsProductionOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  const canEdit = can(role, "orders.edit");
+  const canDelete = can(role, "orders.delete");
+  const canProduce = can(role, "orders.production");
 
   const handleDelete = () => {
     if (!confirm("Tem a certeza que deseja apagar este pedido?")) return;
@@ -243,20 +352,24 @@ const OrderActions = ({
             <Eye className="mr-2 h-4 w-4" />
             Ver detalhes
           </DropdownMenuItem>
-          {!isCompleted && (
+          {!isCompleted && canProduce && (
             <DropdownMenuItem onClick={() => setIsProductionOpen(true)}>
               <CheckCircle2 className="mr-2 h-4 w-4" />
               Concluir produção
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onClick={() => setIsEditOpen(true)}>
-            <Pencil className="mr-2 h-4 w-4" />
-            Editar
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleDelete} className="text-red-600">
-            <Trash className="mr-2 h-4 w-4" />
-            Apagar
-          </DropdownMenuItem>
+          {canEdit && (
+            <DropdownMenuItem onClick={() => setIsEditOpen(true)}>
+              <Pencil className="mr-2 h-4 w-4" />
+              Editar
+            </DropdownMenuItem>
+          )}
+          {canDelete && (
+            <DropdownMenuItem onClick={handleDelete} className="text-red-600">
+              <Trash className="mr-2 h-4 w-4" />
+              Apagar
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -301,6 +414,7 @@ const OrderActions = ({
 
 export function createOrderColumns(
   lookup: LookupData,
+  role: RoleType,
 ): ColumnDef<OrderWithDetails>[] {
   return [
     {
@@ -410,7 +524,9 @@ export function createOrderColumns(
     },
     {
       id: "actions",
-      cell: ({ row }) => <OrderActions order={row.original} lookup={lookup} />,
+      cell: ({ row }) => (
+        <OrderActions order={row.original} lookup={lookup} role={role} />
+      ),
     },
   ];
 }

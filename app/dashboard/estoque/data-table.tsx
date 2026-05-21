@@ -34,6 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -53,6 +54,12 @@ export interface FilterConfig {
   label: string;
   placeholder?: string;
   options: FilterOption[];
+}
+
+export interface TextFilterConfig {
+  columnId: string;
+  label: string;
+  placeholder?: string;
 }
 
 export interface DateFilterConfig {
@@ -97,6 +104,7 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   filters?: FilterConfig[];
+  textFilters?: TextFilterConfig[];
   dateFilter?: DateFilterConfig;
   enableRowSelection?: boolean;
   getRowId?: (row: TData, index: number) => string;
@@ -109,6 +117,7 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   filters,
+  textFilters,
   dateFilter,
   enableRowSelection = false,
   getRowId,
@@ -165,6 +174,15 @@ export function DataTable<TData, TValue>({
     (f) => f.id !== dateFilter?.columnId,
   ).length;
 
+  function getTextFilterValue(columnId: string): string {
+    const current = table.getColumn(columnId)?.getFilterValue();
+    return typeof current === "string" ? current : "";
+  }
+
+  function handleTextFilterChange(columnId: string, value: string) {
+    table.getColumn(columnId)?.setFilterValue(value || undefined);
+  }
+
   function handleFilterChange(columnId: string, value: string) {
     if (value === ALL_VALUE) {
       table.getColumn(columnId)?.setFilterValue(undefined);
@@ -186,7 +204,7 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="space-y-4 w-full">
-      {(dateFilter || (filters && filters.length > 0)) && (
+      {(dateFilter || (filters && filters.length > 0) || (textFilters && textFilters.length > 0)) && (
         <div className="flex flex-wrap items-center gap-2">
           {dateFilter && (
             <DateRangePicker
@@ -200,6 +218,20 @@ export function DataTable<TData, TValue>({
             />
           )}
 
+          {textFilters?.map((filter) => (
+            <div key={filter.columnId} className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                {filter.label}:
+              </span>
+              <Input
+                className="h-8 min-w-[120px] w-auto text-sm"
+                placeholder={filter.placeholder ?? `Buscar ${filter.label}...`}
+                value={getTextFilterValue(filter.columnId)}
+                onChange={(e) => handleTextFilterChange(filter.columnId, e.target.value)}
+              />
+            </div>
+          ))}
+
           {filters?.map((filter) => (
             <div key={filter.columnId} className="flex items-center gap-1.5">
               <span className="text-xs text-muted-foreground whitespace-nowrap">
@@ -211,7 +243,7 @@ export function DataTable<TData, TValue>({
                   handleFilterChange(filter.columnId, value)
                 }
               >
-                <SelectTrigger className="h-8 min-w-[130px] w-auto text-sm">
+                <SelectTrigger className="h-8 min-w-[160px] w-auto text-sm">
                   <SelectValue placeholder={filter.placeholder ?? "Todos"} />
                 </SelectTrigger>
                 <SelectContent>

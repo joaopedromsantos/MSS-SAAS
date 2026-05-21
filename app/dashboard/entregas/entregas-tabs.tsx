@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { DataTable, type FilterConfig } from "../estoque/data-table";
+import { DataTable, type FilterConfig, type TextFilterConfig } from "../estoque/data-table";
 import {
   pendingColumns,
   overdueColumns,
@@ -45,6 +45,10 @@ export function EntregasTabs({
     value: c.name,
     label: c.name,
   }));
+
+  const textFilters: TextFilterConfig[] = [
+    { columnId: "oic", label: "OIC", placeholder: "Buscar OIC..." },
+  ];
 
   const filters: FilterConfig[] = useMemo(
     () => [
@@ -114,6 +118,7 @@ export function EntregasTabs({
           columns={pendingColumns}
           data={pending}
           filters={filters}
+          textFilters={textFilters}
           dateFilter={{ columnId: dateColumnId, placeholder: datePlaceholder }}
         />
       )}
@@ -122,6 +127,7 @@ export function EntregasTabs({
           columns={overdueColumns}
           data={overdue}
           filters={filters}
+          textFilters={textFilters}
           dateFilter={{ columnId: dateColumnId, placeholder: datePlaceholder }}
         />
       )}
@@ -130,6 +136,7 @@ export function EntregasTabs({
           columns={deliveredColumns}
           data={delivered}
           filters={filters}
+          textFilters={textFilters}
           dateFilter={{ columnId: dateColumnId, placeholder: datePlaceholder }}
         />
       )}

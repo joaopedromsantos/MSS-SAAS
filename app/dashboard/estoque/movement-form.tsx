@@ -20,6 +20,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { QuantityInput } from "@/components/ui/quantity-input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Form,
@@ -253,16 +254,13 @@ export function MovementForm({
               <FormItem>
                 <FormLabel>Quantidade</FormLabel>
                 <FormControl>
-                  <Input
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="0"
+                  <QuantityInput
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
                     disabled={isPending}
-                    {...field}
-                    onChange={(e) =>
-                      field.onChange(parseInt(e.target.value, 10) || 0)
-                    }
                   />
                 </FormControl>
                 <FormMessage />

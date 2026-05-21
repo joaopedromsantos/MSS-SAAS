@@ -3,10 +3,11 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Trash2, Upload } from "lucide-react";
+import { Camera, Trash2, Upload } from "lucide-react";
 
 import { updateProductionStatus } from "@/actions/orders";
 import { createClient as createBrowserClient } from "@/lib/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,24 +44,26 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [completedDate, setCompletedDate] = useState<string>(todayDateInput());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   async function uploadSingleFile(file: File): Promise<string | null> {
-    if (file.size > 25 * 1024 * 1024) {
+    const fileToUpload = await compressImage(file);
+    if (fileToUpload.size > 25 * 1024 * 1024) {
       toast.error(
         `"${file.name}" maior que 25 MB. Reduza o tamanho e tente novamente.`,
       );
       return null;
     }
     const supabase = createBrowserClient();
-    const ext = (file.name.split(".").pop() ?? "bin").toLowerCase();
+    const ext = (fileToUpload.name.split(".").pop() ?? "bin").toLowerCase();
     const path = `producao/${orderId}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from(STORAGE_BUCKET)
-      .upload(path, file, {
+      .upload(path, fileToUpload, {
         cacheControl: "3600",
         upsert: false,
-        contentType: file.type || undefined,
+        contentType: fileToUpload.type || undefined,
       });
 
     if (uploadError) {
@@ -189,6 +192,17 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
             if (files && files.length > 0) handlePhotoUpload(files);
           }}
         />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => {
+            const files = e.target.files;
+            if (files && files.length > 0) handlePhotoUpload(files);
+          }}
+        />
 
         {photoUrls.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -228,20 +242,28 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
           </div>
         )}
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Upload className="mr-2 h-4 w-4" />
-          {isUploading
-            ? "A enviar..."
-            : photoUrls.length === 0
-              ? "Enviar foto(s)"
-              : "Adicionar mais"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="mr-2 h-4 w-4" />
+            {isUploading ? "A enviar..." : "Escolher arquivo"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() => cameraInputRef.current?.click()}
+          >
+            <Camera className="mr-2 h-4 w-4" />
+            Tirar foto
+          </Button>
+        </div>
       </div>
 
       <div className="flex justify-end pt-2">

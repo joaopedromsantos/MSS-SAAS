@@ -1,18 +1,22 @@
 import { ClipboardList, Clock, CheckCircle2, Receipt } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/can";
 import { CreateOrderDialog } from "./create-order-dialog";
 import { PedidosTabs } from "./pedidos-tabs";
 import type { OrderWithDetails } from "./columns-orders";
 
 export default async function PedidosPage() {
   const supabase = await createClient();
+  const me = await getCurrentUser();
+  const role = me?.role ?? "USER";
 
   const [ordersRes, clientsRes, weightsRes, bagTypesRes] = await Promise.all([
     supabase
       .from("orders")
       .select(
-        `*, client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
+        `*, client:clients(id, name, logo_url), weight:weights(id, name), bag_type:bag_types(id, name)`,
       )
       .order("order_date", { ascending: false }),
     supabase.from("clients").select("id, name").order("name"),
@@ -55,11 +59,13 @@ export default async function PedidosPage() {
             </p>
           </div>
 
-          <CreateOrderDialog
-            clients={clients}
-            weights={weights}
-            bagTypes={bagTypes}
-          />
+          {can(role, "orders.create") && (
+            <CreateOrderDialog
+              clients={clients}
+              weights={weights}
+              bagTypes={bagTypes}
+            />
+          )}
         </div>
 
         {/* Summary Cards */}
@@ -121,7 +127,11 @@ export default async function PedidosPage() {
           </Card>
         </div>
 
-        <PedidosTabs orders={orders} lookup={{ clients, weights, bagTypes }} />
+        <PedidosTabs
+          orders={orders}
+          lookup={{ clients, weights, bagTypes }}
+          role={role}
+        />
       </div>
   );
 }

@@ -6,13 +6,15 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { z } from "zod";
-import { FileText, Trash2, Upload } from "lucide-react";
+import { Camera, FileText, Trash2, Upload } from "lucide-react";
 
 import { createOrder, updateOrder } from "@/actions/orders";
 import { createClient as createBrowserClient } from "@/lib/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { QuantityInput } from "@/components/ui/quantity-input";
 import {
   Form,
   FormControl,
@@ -58,6 +60,7 @@ type OrderFormInitialData = {
   email: string | null;
   notes: string | null;
   artwork_urls: string[];
+  production_photo_urls: string[];
 };
 
 interface OrderFormProps {
@@ -109,6 +112,11 @@ export function OrderForm({
   const [isUploading, setIsUploading] = useState(false);
   const [removingUrl, setRemovingUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoFileInputRef = useRef<HTMLInputElement>(null);
+  const photoCameraInputRef = useRef<HTMLInputElement>(null);
+  const [productionPhotoUrls, setProductionPhotoUrls] = useState<string[]>(
+    initialData?.production_photo_urls ?? [],
+  );
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -142,22 +150,23 @@ export function OrderForm({
   });
 
   async function uploadSingleFile(file: File): Promise<string | null> {
-    if (file.size > 25 * 1024 * 1024) {
+    const fileToUpload = await compressImage(file);
+    if (fileToUpload.size > 25 * 1024 * 1024) {
       toast.error(
         `"${file.name}" maior que 25 MB. Reduza o tamanho e tente novamente.`,
       );
       return null;
     }
     const supabase = createBrowserClient();
-    const ext = (file.name.split(".").pop() ?? "bin").toLowerCase();
+    const ext = (fileToUpload.name.split(".").pop() ?? "bin").toLowerCase();
     const path = `artes/${Date.now()}-${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from(STORAGE_BUCKET)
-      .upload(path, file, {
+      .upload(path, fileToUpload, {
         cacheControl: "3600",
         upsert: false,
-        contentType: file.type || undefined,
+        contentType: fileToUpload.type || undefined,
       });
 
     if (uploadError) {
@@ -237,6 +246,51 @@ export function OrderForm({
     }
   }
 
+  async function handleProductionPhotoUpload(files: FileList) {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    setIsUploading(true);
+    try {
+      const supabase = createBrowserClient();
+      const uploaded: string[] = [];
+      for (const file of list) {
+        const compressed = await compressImage(file);
+        const ext = (compressed.name.split(".").pop() ?? "jpg").toLowerCase();
+        const path = `producao/${initialData!.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+        const { error } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(path, compressed, { cacheControl: "3600", upsert: false, contentType: compressed.type });
+        if (error) { toast.error(`Erro: ${error.message}`); continue; }
+        const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+        if (pub?.publicUrl) uploaded.push(pub.publicUrl);
+      }
+      if (uploaded.length > 0) {
+        setProductionPhotoUrls((prev) => [...prev, ...uploaded]);
+        toast.success(uploaded.length === 1 ? "Foto adicionada!" : `${uploaded.length} fotos adicionadas!`);
+      }
+    } finally {
+      setIsUploading(false);
+      if (photoFileInputRef.current) photoFileInputRef.current.value = "";
+      if (photoCameraInputRef.current) photoCameraInputRef.current.value = "";
+    }
+  }
+
+  async function handleRemoveProductionPhoto(url: string) {
+    setRemovingUrl(url);
+    try {
+      const path = pathFromPublicUrl(url);
+      if (path) {
+        const supabase = createBrowserClient();
+        const { error } = await supabase.storage.from(STORAGE_BUCKET).remove([path]);
+        if (error) { toast.error(`Erro ao remover foto: ${error.message}`); return; }
+      }
+      setProductionPhotoUrls((prev) => prev.filter((u) => u !== url));
+      toast.success("Foto removida!");
+    } finally {
+      setRemovingUrl(null);
+    }
+  }
+
   function onSubmit(data: OrderFormValues) {
     startTransition(async () => {
       try {
@@ -251,6 +305,7 @@ export function OrderForm({
           email: data.email?.trim() || null,
           notes: data.notes?.trim() || null,
           artwork_urls: data.artwork_urls ?? [],
+          ...(initialData?.id ? { production_photo_urls: productionPhotoUrls } : {}),
         };
 
         const isEdit = !!initialData?.id;
@@ -392,16 +447,13 @@ export function OrderForm({
               <FormItem>
                 <FormLabel>Quantidade</FormLabel>
                 <FormControl>
-                  <Input
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="0"
+                  <QuantityInput
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
                     disabled={disabled}
-                    {...field}
-                    onChange={(e) =>
-                      field.onChange(parseInt(e.target.value, 10) || 0)
-                    }
                   />
                 </FormControl>
                 <FormMessage />
@@ -616,6 +668,90 @@ export function OrderForm({
                 : "Adicionar mais"}
           </Button>
         </FormItem>
+
+        {/* Fotos de produção — apenas no modo edição */}
+        {!!initialData?.id && (
+          <FormItem>
+            <FormLabel>
+              Fotos da Produção{" "}
+              <span className="text-muted-foreground text-xs font-normal">
+                (opcional — pode enviar múltiplas)
+              </span>
+            </FormLabel>
+
+            <input
+              ref={photoFileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => e.target.files && handleProductionPhotoUpload(e.target.files)}
+            />
+            <input
+              ref={photoCameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => e.target.files && handleProductionPhotoUpload(e.target.files)}
+            />
+
+            {productionPhotoUrls.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {productionPhotoUrls.map((url) => {
+                  const removing = removingUrl === url;
+                  return (
+                    <div key={url} className="rounded-md border bg-muted/30 p-2 space-y-2">
+                      <a href={url} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt="Foto de produção"
+                          className="h-24 w-full rounded border bg-white object-contain"
+                          onError={(e) => { e.currentTarget.style.display = "none"; }}
+                        />
+                      </a>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-full text-red-600 hover:text-red-700 text-xs"
+                        disabled={disabled}
+                        onClick={() => handleRemoveProductionPhoto(url)}
+                      >
+                        <Trash2 className="mr-1 h-3 w-3" />
+                        {removing ? "A remover..." : "Remover"}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() => photoFileInputRef.current?.click()}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                {isUploading ? "A enviar..." : "Adicionar foto"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() => photoCameraInputRef.current?.click()}
+              >
+                <Camera className="mr-2 h-4 w-4" />
+                Tirar foto
+              </Button>
+            </div>
+          </FormItem>
+        )}
 
         <div className="flex justify-end pt-2">
           <Button type="submit" disabled={disabled}>

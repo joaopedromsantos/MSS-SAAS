@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Activity, Pencil, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
@@ -11,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getAuditLogService } from "@/lib/audit/service";
+import { requireCapability, isAuthError } from "@/lib/auth/require-role";
 import type {
   AuditAction,
   AuditLog,
@@ -40,6 +42,13 @@ interface PageProps {
 }
 
 export default async function AdminLogsPage({ searchParams }: PageProps) {
+  try {
+    await requireCapability("logs.read");
+  } catch (err) {
+    if (isAuthError(err)) redirect("/forbidden");
+    throw err;
+  }
+
   const sp = await searchParams;
   const filters = parseFilters(sp);
 

@@ -76,6 +76,9 @@ export function GalleryGrid({ items, emptyMessage }: GalleryGridProps) {
                 {formatDate(item.order_date)} ·{" "}
                 {item.quantity.toLocaleString("pt-BR")} sacas
               </p>
+              {item.oic && (
+                <p className="text-muted-foreground truncate">OIC: {item.oic}</p>
+              )}
             </div>
           </a>
         );

@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { deleteClient } from "@/actions/clients";
 
 import { Button } from "@/components/ui/button";
+import { User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +28,7 @@ import { ClientForm } from "./form";
 export type Client = {
   id: string;
   name: string;
+  logo_url: string | null;
   created_at: string;
 };
 
@@ -76,7 +78,7 @@ const ClientActions = ({ client }: { client: Client }) => {
             <DialogTitle>Editar Cliente</DialogTitle>
           </DialogHeader>
           <ClientForm
-            initialData={{ id: client.id, name: client.name }}
+            initialData={{ id: client.id, name: client.name, logo_url: client.logo_url }}
             onSuccess={() => setIsEditModalOpen(false)}
           />
         </DialogContent>
@@ -86,6 +88,29 @@ const ClientActions = ({ client }: { client: Client }) => {
 };
 
 export const columns: ColumnDef<Client>[] = [
+  {
+    id: "logo",
+    header: "",
+    cell: ({ row }) => {
+      const url = row.original.logo_url;
+      if (url) {
+        return (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={url}
+            alt={row.original.name}
+            className="h-8 w-8 rounded-full object-cover border bg-muted"
+            onError={(e) => { e.currentTarget.style.display = "none"; }}
+          />
+        );
+      }
+      return (
+        <div className="h-8 w-8 rounded-full border bg-muted flex items-center justify-center">
+          <User className="h-4 w-4 text-muted-foreground" />
+        </div>
+      );
+    },
+  },
   {
     accessorKey: "name",
     // Cabeçalho com botão de ordenação (Sorting)
