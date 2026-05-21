@@ -1,11 +1,19 @@
-import { updateSession } from "@/lib/supabase/proxy";
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { can, type Capability } from "@/lib/auth/can";
+import type { RoleType } from "@/types/database";
+
+const ROUTE_RULES: { pattern: RegExp; capability: Capability }[] = [
+  { pattern: /^\/admin\/logs/, capability: "logs.read" },
+  { pattern: /^\/dashboard\/settings\/users/, capability: "users.manage" },
+  { pattern: /^\/dashboard\/settings(\/|$)/, capability: "settings.manage" },
+  { pattern: /^\/dashboard\/financeiro/, capability: "finance.manage" },
+  { pattern: /^\/dashboard\/estoque/, capability: "inventory.manage" },
+];
 
 export async function proxy(request: NextRequest) {
-  const sessionResponse = await updateSession(request);
+  let response = NextResponse.next({ request });
 
-  // Check authentication and handle redirects
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
@@ -14,25 +22,62 @@ export async function proxy(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll() {
-          // No-op for this use case
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value),
+          );
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options),
+          );
         },
       },
     },
   );
 
-  const { data } = await supabase.auth.getClaims();
-  const user = data?.claims;
-  const { pathname } = request.nextUrl;
+  // CRITICAL: don't put code between createServerClient and getUser().
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  // Redirect authenticated users away from auth pages and home
+  const { pathname } = request.nextUrl;
+  const isPrivate =
+    pathname.startsWith("/dashboard") || pathname.startsWith("/admin");
+
+  // Já logado tentando acessar login ou home → manda para o dashboard
   if (user && (pathname === "/" || pathname.startsWith("/auth/"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);
   }
 
-  return sessionResponse;
+  // Não logado em rota privada → manda para login
+  if (!user && isPrivate) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/login";
+    return NextResponse.redirect(url);
+  }
+
+  if (!user || !isPrivate) return response;
+
+  // Logado em rota privada com regra de capability — checa role
+  const matchedRule = ROUTE_RULES.find((r) => r.pattern.test(pathname));
+  if (!matchedRule) return response;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  const role: RoleType = (profile?.role as RoleType) ?? "USER";
+
+  if (!can(role, matchedRule.capability)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/forbidden";
+    return NextResponse.redirect(url);
+  }
+
+  return response;
 }
 
 export const config = {
@@ -43,7 +88,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - images - .svg, .png, .jpg, .jpeg, .gif, .webp
-     * Feel free to modify this pattern to include more paths.
      */
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
