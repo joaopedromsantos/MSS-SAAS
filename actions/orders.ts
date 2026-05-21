@@ -10,6 +10,7 @@ import {
 import type { Order } from "@/types/database";
 import { revalidatePath } from "next/cache";
 import { log } from "@/lib/audit/log";
+import { gate } from "@/lib/auth/require-role";
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -85,6 +86,9 @@ export async function getOrderById(id: string): Promise<ActionResult<Order>> {
 export async function createOrder(
   input: unknown,
 ): Promise<ActionResult<Order>> {
+  const denied = await gate("orders.create");
+  if (denied) return denied;
+
   const validated = createOrderSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues
@@ -159,6 +163,9 @@ export async function updateOrder(
   id: string,
   input: unknown,
 ): Promise<ActionResult<Order>> {
+  const denied = await gate("orders.edit");
+  if (denied) return denied;
+
   const validated = updateOrderSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues
@@ -226,6 +233,9 @@ export async function updateProductionStatus(
   id: string,
   input: unknown,
 ): Promise<ActionResult<Order>> {
+  const denied = await gate("orders.production");
+  if (denied) return denied;
+
   const validated = updateProductionStatusSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues
@@ -312,6 +322,9 @@ export async function updateProductionStatus(
 }
 
 export async function deleteOrder(id: string): Promise<ActionResult<void>> {
+  const denied = await gate("orders.delete");
+  if (denied) return denied;
+
   try {
     const supabase = await createClient();
     const { data: before } = await supabase
@@ -359,6 +372,9 @@ export async function markAsDelivered(
   id: string,
   input?: unknown,
 ): Promise<ActionResult<Order>> {
+  const denied = await gate("orders.deliver");
+  if (denied) return denied;
+
   const validated = updateDeliveryStatusSchema.safeParse(input ?? {});
   if (!validated.success) {
     const error = validated.error.issues

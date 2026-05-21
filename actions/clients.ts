@@ -5,6 +5,7 @@ import { createClientSchema, updateClientSchema } from "@/lib/validations";
 import type { Client } from "@/types/database";
 import { revalidatePath } from "next/cache";
 import { log } from "@/lib/audit/log";
+import { gate } from "@/lib/auth/require-role";
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -38,6 +39,9 @@ export async function getClientById(id: string): Promise<ActionResult<Client>> {
 }
 
 export async function createClient(input: unknown): Promise<ActionResult<Client>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   const validated = createClientSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -65,6 +69,9 @@ export async function createClient(input: unknown): Promise<ActionResult<Client>
 }
 
 export async function updateClient(id: string, input: unknown): Promise<ActionResult<Client>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   const validated = updateClientSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -95,6 +102,9 @@ export async function updateClient(id: string, input: unknown): Promise<ActionRe
 }
 
 export async function deleteClient(id: string): Promise<ActionResult<void>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   try {
     const supabase = await createSupabaseClient();
 

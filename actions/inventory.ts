@@ -8,6 +8,7 @@ import {
 import type { InventoryMovement, ConsolidatedInventory } from "@/types/database";
 import { revalidatePath } from "next/cache";
 import { log } from "@/lib/audit/log";
+import { gate } from "@/lib/auth/require-role";
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -58,6 +59,9 @@ export async function getInventoryMovementById(id: string): Promise<ActionResult
 }
 
 export async function createInventoryMovement(input: unknown): Promise<ActionResult<InventoryMovement>> {
+  const denied = await gate("inventory.manage");
+  if (denied) return denied;
+
   const validated = createInventoryMovementSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -90,6 +94,9 @@ export async function createInventoryMovement(input: unknown): Promise<ActionRes
 }
 
 export async function updateInventoryMovement(id: string, input: unknown): Promise<ActionResult<InventoryMovement>> {
+  const denied = await gate("inventory.manage");
+  if (denied) return denied;
+
   const validated = updateInventoryMovementSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -119,6 +126,9 @@ export async function updateInventoryMovement(id: string, input: unknown): Promi
 }
 
 export async function deleteInventoryMovement(id: string): Promise<ActionResult<void>> {
+  const denied = await gate("inventory.manage");
+  if (denied) return denied;
+
   try {
     const supabase = await createClient();
     const { data: before } = await supabase.from("inventory_movements").select("*").eq("id", id).single();

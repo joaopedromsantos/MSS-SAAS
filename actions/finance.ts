@@ -5,6 +5,7 @@ import { updateBillingStatusSchema } from "@/lib/validations";
 import type { Order } from "@/types/database";
 import { revalidatePath } from "next/cache";
 import { log } from "@/lib/audit/log";
+import { gate } from "@/lib/auth/require-role";
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -13,6 +14,9 @@ type ActionResult<T = unknown> = {
 };
 
 export async function updateBillingStatus(input: unknown): Promise<ActionResult<Order[]>> {
+  const denied = await gate("finance.manage");
+  if (denied) return denied;
+
   const validated = updateBillingStatusSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -55,6 +59,9 @@ export async function updateBillingStatus(input: unknown): Promise<ActionResult<
 }
 
 export async function markOrdersAsBilled(orderIds: string[], billedAt?: string): Promise<ActionResult<Order[]>> {
+  const denied = await gate("finance.manage");
+  if (denied) return denied;
+
   if (orderIds.length === 0) {
     void log({ action: "UPDATE", entity: "billing", status: "FAILED", metadata: { error: "At least one order ID is required" } });
     return { success: false, error: "At least one order ID is required" };
@@ -85,6 +92,9 @@ export async function markOrdersAsBilled(orderIds: string[], billedAt?: string):
 }
 
 export async function markOrdersAsUnbilled(orderIds: string[]): Promise<ActionResult<Order[]>> {
+  const denied = await gate("finance.manage");
+  if (denied) return denied;
+
   if (orderIds.length === 0) {
     void log({ action: "UPDATE", entity: "billing", status: "FAILED", metadata: { error: "At least one order ID is required" } });
     return { success: false, error: "At least one order ID is required" };

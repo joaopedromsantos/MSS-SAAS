@@ -10,6 +10,7 @@ import {
 import type { Weight, BagType } from "@/types/database";
 import { revalidatePath } from "next/cache";
 import { log } from "@/lib/audit/log";
+import { gate } from "@/lib/auth/require-role";
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -44,6 +45,9 @@ export async function getWeightById(id: string): Promise<ActionResult<Weight>> {
 }
 
 export async function createWeight(input: unknown): Promise<ActionResult<Weight>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   const validated = createWeightSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -69,6 +73,9 @@ export async function createWeight(input: unknown): Promise<ActionResult<Weight>
 }
 
 export async function updateWeight(id: string, input: unknown): Promise<ActionResult<Weight>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   const validated = updateWeightSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -96,6 +103,9 @@ export async function updateWeight(id: string, input: unknown): Promise<ActionRe
 }
 
 export async function deleteWeight(id: string): Promise<ActionResult<void>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   try {
     const supabase = await createClient();
     const { data: before } = await supabase.from("weights").select("*").eq("id", id).single();
@@ -142,6 +152,9 @@ export async function getBagTypeById(id: string): Promise<ActionResult<BagType>>
 }
 
 export async function createBagType(input: unknown): Promise<ActionResult<BagType>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   const validated = createBagTypeSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -167,6 +180,9 @@ export async function createBagType(input: unknown): Promise<ActionResult<BagTyp
 }
 
 export async function updateBagType(id: string, input: unknown): Promise<ActionResult<BagType>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   const validated = updateBagTypeSchema.safeParse(input);
   if (!validated.success) {
     const error = validated.error.issues.map((e: { message: string }) => e.message).join(", ");
@@ -194,6 +210,9 @@ export async function updateBagType(id: string, input: unknown): Promise<ActionR
 }
 
 export async function deleteBagType(id: string): Promise<ActionResult<void>> {
+  const denied = await gate("settings.manage");
+  if (denied) return denied;
+
   try {
     const supabase = await createClient();
     const { data: before } = await supabase.from("bag_types").select("*").eq("id", id).single();
