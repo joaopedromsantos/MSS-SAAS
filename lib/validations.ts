@@ -8,10 +8,12 @@ export const productionStatusTypeSchema = z.enum(["PENDING", "COMPLETED"]);
 // Client schemas
 export const createClientSchema = z.object({
   name: z.string().min(1, "Client name is required").trim(),
+  logo_url: z.string().url().optional().nullable(),
 });
 
 export const updateClientSchema = z.object({
   name: z.string().min(1, "Client name is required").trim(),
+  logo_url: z.string().url().optional().nullable(),
 });
 
 export type CreateClientInput = z.infer<typeof createClientSchema>;
