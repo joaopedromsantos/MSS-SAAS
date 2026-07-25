@@ -1,109 +1,170 @@
-<a href="https://demo-nextjs-with-supabase.vercel.app/">
-  <img alt="Next.js and Supabase Starter Kit - the fastest way to build apps with Next.js and Supabase" src="https://demo-nextjs-with-supabase.vercel.app/opengraph-image.png">
-  <h1 align="center">Next.js and Supabase Starter Kit</h1>
-</a>
+# MSS — Marcelo Silk Screen
 
-<p align="center">
- The fastest way to build apps with Next.js and Supabase
-</p>
+Sistema de gestão para uma empresa de silk screen em sacarias. Substitui um legado em Django e centraliza **clientes**, **estoque de sacarias**, **pedidos de serviço**, **produção**, **entregas**, **financeiro** e **acervo de fotos/artes** em uma única aplicação web.
 
-<p align="center">
-  <a href="#features"><strong>Features</strong></a> ·
-  <a href="#demo"><strong>Demo</strong></a> ·
-  <a href="#deploy-to-vercel"><strong>Deploy to Vercel</strong></a> ·
-  <a href="#clone-and-run-locally"><strong>Clone and run locally</strong></a> ·
-  <a href="#feedback-and-issues"><strong>Feedback and issues</strong></a>
-  <a href="#more-supabase-examples"><strong>More Examples</strong></a>
-</p>
-<br/>
+---
 
-## Features
+## Stack
 
-- Works across the entire [Next.js](https://nextjs.org) stack
-  - App Router
-  - Pages Router
-  - Proxy
-  - Client
-  - Server
-  - It just works!
-- supabase-ssr. A package to configure Supabase Auth to use cookies
-- Password-based authentication block installed via the [Supabase UI Library](https://supabase.com/ui/docs/nextjs/password-based-auth)
-- Styling with [Tailwind CSS](https://tailwindcss.com)
-- Components with [shadcn/ui](https://ui.shadcn.com/)
-- Optional deployment with [Supabase Vercel Integration and Vercel deploy](#deploy-your-own)
-  - Environment variables automatically assigned to Vercel project
+| Camada | Tecnologia |
+|---|---|
+| Framework | Next.js 15 (App Router) + React 19 |
+| Linguagem | TypeScript (strict) |
+| Estilo | Tailwind CSS 3 + shadcn/ui (Radix UI) |
+| Backend | Supabase (Auth + PostgreSQL + Storage) |
+| Formulários | React Hook Form + Zod |
+| Tabelas | TanStack Table |
+| Gráficos | Recharts |
+| Notificações | Sonner |
+| Utilidades | date-fns, browser-image-compression, clsx/tailwind-merge |
 
-## Demo
+---
 
-You can view a fully working demo at [demo-nextjs-with-supabase.vercel.app](https://demo-nextjs-with-supabase.vercel.app/).
+## Módulos
 
-## Deploy to Vercel
+### 📊 Dashboard (`/dashboard`)
+Métricas do negócio para ADMIN e MANAGER: sacarias estampadas no mês, entregas do dia, top cliente por volume de sacarias, média diária da semana (base de 5 dias úteis), distribuição por tipo de sacaria e por peso (pizza) e ranking de clientes em barras, com logo da empresa em cada barra.
 
-Vercel deployment will guide you through creating a Supabase account and project.
+### 📦 Estoque (`/dashboard/estoque`)
+Movimentações manuais de **entrada** e **saída**, com data, nota fiscal e observações. A view `consolidated_inventory` calcula o saldo por `(cliente, peso, tipo de sacaria)`:
 
-After installation of the Supabase integration, all relevant environment variables will be assigned to the project so the deployment is fully functioning.
+```
+saldo_atual = total_entradas − total_saídas − consumo dos pedidos
+```
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&project-name=nextjs-with-supabase&repository-name=nextjs-with-supabase&demo-title=nextjs-with-supabase&demo-description=This+starter+configures+Supabase+Auth+to+use+cookies%2C+making+the+user%27s+session+available+throughout+the+entire+Next.js+app+-+Client+Components%2C+Server+Components%2C+Route+Handlers%2C+Server+Actions+and+Middleware.&demo-url=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2F&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&demo-image=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2Fopengraph-image.png)
+### 📋 Pedidos (`/dashboard/pedidos`)
+Ordens de serviço com cliente, peso, tipo de sacaria, quantidade, OIC, datas e anexos de arte. Duas visualizações: **tabela detalhada** (desktop) e **cards** (padrão no mobile). Abas por status de produção e cobrança. A conclusão da produção registra data e fotos da sacaria pronta.
 
-The above will also clone the Starter kit to your GitHub, you can clone that locally and develop locally.
+### 🚚 Entregas (`/dashboard/entregas`)
+Abas **Pendente · Atrasada · Entregue**, com marcação de entrega pelo motorista/operador e cálculo automático de atraso pela data prevista.
 
-If you wish to just develop locally and not deploy to Vercel, [follow the steps below](#clone-and-run-locally).
+### 💰 Financeiro (`/dashboard/financeiro`)
+Seleção de pedidos concluídos para geração de cobrança (validando que todos pertencem à **mesma empresa**), reversão de cobranças emitidas de volta para pendente, e exportação em **TXT/CSV/PDF** com links das fotos de produção.
 
-## Clone and run locally
+### 🖼️ Fotos & Artes (`/dashboard/fotos-artes`)
+Galeria alimentada pelo Storage, separada em abas **Fotos** (sacarias prontas) e **Artes** (enviadas na criação do pedido), com filtros por data, cliente, peso, tipo de sacaria e OIC.
 
-1. You'll first need a Supabase project which can be made [via the Supabase dashboard](https://database.new)
+### ⚙️ Configurações (`/dashboard/settings`)
+CRUD de **clientes** (com upload de logo), **pesos**, **tipos de sacaria** e gestão de **usuários/roles**.
 
-2. Create a Next.js app using the Supabase Starter template npx command
+### 🧾 Logs de auditoria (`/admin/logs`)
+Trilha imutável de `CREATE / UPDATE / DELETE` com status, entidade, `record_id`, usuário e metadados (`before`/`after`). Gravada por todos, legível apenas pelo papel DEV, com filtros e paginação.
 
-   ```bash
-   npx create-next-app --example with-supabase with-supabase-app
-   ```
+---
 
-   ```bash
-   yarn create next-app --example with-supabase with-supabase-app
-   ```
+## Controle de acesso
 
-   ```bash
-   pnpm create next-app --example with-supabase with-supabase-app
-   ```
+Papéis definidos em `types/database.ts` e a matriz de capacidades em `lib/auth/can.ts`:
 
-3. Use `cd` to change into the app's directory
+| Capacidade | ADMIN | MANAGER | USER | DEV |
+|---|:---:|:---:|:---:|:---:|
+| `settings.manage` | ✅ | ❌ | ❌ | ✅ |
+| `users.manage` | ✅ | ❌ | ❌ | ✅ |
+| `inventory.manage` | ✅ | ✅ | ❌ | ✅ |
+| `orders.create` / `edit` / `delete` | ✅ | ✅ | ❌ | ✅ |
+| `orders.production` / `deliver` | ✅ | ✅ | ✅ | ✅ |
+| `finance.manage` | ✅ | ✅ | ❌ | ✅ |
+| `logs.read` | ❌ | ❌ | ❌ | ✅ |
 
-   ```bash
-   cd with-supabase-app
-   ```
+A proteção acontece em três camadas: **proxy/middleware** (`proxy.ts`, que mapeia rotas para capacidades), **Server Actions** (revalidação da role no servidor) e **RLS no Postgres** — além do ocultamento condicional dos controles na UI.
 
-4. Rename `.env.example` to `.env.local` and update the following:
+---
 
-  ```env
-  NEXT_PUBLIC_SUPABASE_URL=[INSERT SUPABASE PROJECT URL]
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[INSERT SUPABASE PROJECT API PUBLISHABLE OR ANON KEY]
+## Modelo de dados
+
+**Tabelas:** `profiles`, `clients`, `weights`, `bag_types`, `inventory_movements`, `orders`, `audit_logs`
+**View:** `consolidated_inventory`
+
+**Enums (TypeScript):**
+- `RoleType`: `ADMIN` | `MANAGER` | `USER` | `DEV`
+- `MovementType`: `IN` | `OUT`
+- `ProductionStatusType`: `PENDING` | `COMPLETED`
+
+**Storage** — bucket `anexos_pedidos`, com artes e fotos de produção por pedido (múltiplos arquivos, campos `artwork_urls[]` e `production_photo_urls[]`) e logos de clientes.
+
+---
+
+## Como rodar localmente
+
+**Pré-requisitos:** Node.js 20+ e um projeto Supabase.
+
+```bash
+git clone https://github.com/joaopedromsantos/MSS-SAAS.git
+cd MSS-SAAS
+npm install
+cp .env.example .env.local
+```
+
+Preencha o `.env.local` com as credenciais em *Project Settings → API* do Supabase:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=your-project-url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-or-anon-key
+```
+
+```bash
+npm run dev   # http://localhost:3000
+```
+
+> Não há tela de cadastro: os usuários são criados diretamente no painel do Supabase e recebem a role em `profiles`.
+
+---
+
+## Scripts
+
+| Comando | Descrição |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` | Build de produção |
+| `npm run start` | Sobe o build de produção |
+| `npm run lint` | ESLint |
+| `npm run lint:fix` | ESLint com correção automática |
+| `npm run type-check` | `tsc --noEmit` |
+| `npm run validate` | type-check + lint + build |
+
+CI no GitHub Actions (`.github/workflows/ci.yml`) roda type-check, lint e build em todo push e PR para `main`/`master`.
+
+---
+
+## Estrutura do projeto
+
+```
+.
+├── app/
+│   ├── auth/                 # login, recuperação e troca de senha
+│   ├── admin/logs/           # trilha de auditoria (DEV)
+│   └── dashboard/
+│       ├── pedidos/          # ordens de serviço (tabela + cards)
+│       ├── estoque/          # movimentações e saldo consolidado
+│       ├── entregas/         # pendente | atrasada | entregue
+│       ├── financeiro/       # cobranças e exportações
+│       ├── fotos-artes/      # galeria do Storage
+│       └── settings/         # clients, weights, bag-types, users
+├── actions/                  # Server Actions (clients, orders, inventory, finance, users, metrics, settings)
+├── components/ui/            # shadcn/ui
+├── lib/
+│   ├── supabase/             # clients de browser e server
+│   ├── auth/                 # can(), get-current-user, require-role
+│   ├── audit/                # serviço, repositório e wrapper with-audit
+│   ├── validations.ts        # schemas Zod compartilhados
+│   └── image-compression.ts  # compressão antes do upload
+├── types/                    # database.ts, audit.ts
+└── proxy.ts                  # proteção de rotas por capacidade
+```
+
+---
+
+## Convenções
+
+- **TypeScript strict**, sem `any` implícito; imports com alias `@/`.
+- Nenhuma query ao Supabase dentro de Client Components — tudo em Server Actions ou Server Components.
+- Toda Server Action retorna:
+  ```ts
+  type ActionResult<T = void> =
+    | { success: true; data: T }
+    | { success: false; error: string };
   ```
-  > [!NOTE]
-  > This example uses `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, which refers to Supabase's new **publishable** key format.
-  > Both legacy **anon** keys and new **publishable** keys can be used with this variable name during the transition period. Supabase's dashboard may show `NEXT_PUBLIC_SUPABASE_ANON_KEY`; its value can be used in this example.
-  > See the [full announcement](https://github.com/orgs/supabase/discussions/29260) for more information.
-
-  Both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` can be found in [your Supabase project's API settings](https://supabase.com/dashboard/project/_?showConnect=true)
-
-5. You can now run the Next.js local development server:
-
-   ```bash
-   npm run dev
-   ```
-
-   The starter kit should now be running on [localhost:3000](http://localhost:3000/).
-
-6. This template comes with the default shadcn/ui style initialized. If you instead want other ui.shadcn styles, delete `components.json` and [re-install shadcn/ui](https://ui.shadcn.com/docs/installation/next)
-
-> Check out [the docs for Local Development](https://supabase.com/docs/guides/getting-started/local-development) to also run Supabase locally.
-
-## Feedback and issues
-
-Please file feedback and issues over on the [Supabase GitHub org](https://github.com/supabase/supabase/issues/new/choose).
-
-## More Supabase examples
-
-- [Next.js Subscription Payments Starter](https://github.com/vercel/nextjs-subscription-payments)
-- [Cookie-based Auth and the Next.js 13 App Router (free course)](https://youtube.com/playlist?list=PL5S4mPUpp4OtMhpnp93EFSo42iQ40XjbF)
-- [Supabase Auth and the Next.js App Router](https://github.com/supabase/supabase/tree/master/examples/auth/nextjs)
+- Schemas Zod definidos uma única vez em `lib/validations.ts` e reutilizados no formulário e na action.
+- Arquivos de componente em `kebab-case.tsx`, componentes em `PascalCase`.
+- Somente shadcn/ui como biblioteca de componentes; classes combinadas com `cn()`.
+- Imagens passam por `lib/image-compression.ts` antes do upload; uploads também aceitam captura direta pela câmera do celular.
