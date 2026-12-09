@@ -21,14 +21,10 @@ import type { UserRow } from "@/actions/users";
 import { UpdateRoleDialog } from "./update-role-dialog";
 
 const roleStyles: Record<UserRow["role"], string> = {
-  ADMIN:
-    "border-rose-400/60 text-rose-700 bg-rose-100/80 dark:border-rose-700/60 dark:text-rose-300 dark:bg-rose-950/40",
-  MANAGER:
-    "border-amber-400/60 text-amber-700 bg-amber-100/80 dark:border-amber-700/60 dark:text-amber-300 dark:bg-amber-950/40",
-  USER:
-    "border-sky-400/60 text-sky-700 bg-sky-100/80 dark:border-sky-700/60 dark:text-sky-300 dark:bg-sky-950/40",
-  DEV:
-    "border-violet-400/60 text-violet-700 bg-violet-100/80 dark:border-violet-700/60 dark:text-violet-300 dark:bg-violet-950/40",
+  ADMIN: "border-rose-300 bg-rose-100 text-rose-800",
+  MANAGER: "border-amber-300 bg-amber-100 text-amber-800",
+  USER: "border-sky-300 bg-sky-100 text-sky-800",
+  DEV: "border-violet-300 bg-violet-100 text-violet-800",
 };
 
 function RoleBadge({ role }: { role: UserRow["role"] }) {

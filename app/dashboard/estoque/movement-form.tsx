@@ -94,7 +94,7 @@ export function MovementForm({
           weight_id: "",
           bag_type_id: "",
           type: "IN",
-          quantity: 1,
+          quantity: undefined as unknown as number,
           invoice: "",
           observations: "",
           movement_date: new Date().toISOString(),
@@ -369,7 +369,7 @@ export function MovementForm({
         <div className="flex justify-end pt-2">
           <Button type="submit" disabled={isPending}>
             {isPending
-              ? "A guardar..."
+              ? "Salvando..."
               : initialData
                 ? "Guardar alterações"
                 : "Registar"}

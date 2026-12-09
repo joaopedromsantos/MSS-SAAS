@@ -1,5 +1,6 @@
 "use server";
 
+import { softDeleteRecord, restoreRecord } from "@/lib/soft-delete";
 import { createClient } from "@/lib/supabase/server";
 import {
   createInventoryMovementSchema,
@@ -25,7 +26,7 @@ type InventoryMovementWithDetails = InventoryMovement & {
 export async function getInventoryMovements(): Promise<ActionResult<InventoryMovement[]>> {
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("inventory_movements").select("*").order("movement_date", { ascending: false });
+    const { data, error } = await supabase.from("inventory_movements").select("*").is("deleted_at", null).order("movement_date", { ascending: false });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
   } catch (error) {
@@ -39,6 +40,7 @@ export async function getInventoryMovementsWithDetails(): Promise<ActionResult<I
     const { data, error } = await supabase
       .from("inventory_movements")
       .select(`*, client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`)
+      .is("deleted_at", null)
       .order("movement_date", { ascending: false });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
@@ -125,29 +127,13 @@ export async function updateInventoryMovement(id: string, input: unknown): Promi
   }
 }
 
+/** Exclusão lógica: o registro vai para a Lixeira e pode ser restaurado. */
 export async function deleteInventoryMovement(id: string): Promise<ActionResult<void>> {
-  const denied = await gate("inventory.manage");
-  if (denied) return denied;
+  return softDeleteRecord("inventory_movements", id);
+}
 
-  try {
-    const supabase = await createClient();
-    const { data: before } = await supabase.from("inventory_movements").select("*").eq("id", id).single();
-
-    const { error } = await supabase.from("inventory_movements").delete().eq("id", id);
-
-    if (error) {
-      void log({ action: "DELETE", entity: "inventory_movements", record_id: id, status: "FAILED", metadata: { error: error.message } });
-      return { success: false, error: error.message };
-    }
-
-    void log({ action: "DELETE", entity: "inventory_movements", record_id: id, metadata: { before } });
-    revalidatePath("/dashboard/estoque");
-    return { success: true };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "An unexpected error occurred";
-    void log({ action: "DELETE", entity: "inventory_movements", record_id: id, status: "FAILED", metadata: { error: msg } });
-    return { success: false, error: msg };
-  }
+export async function restoreInventoryMovement(id: string): Promise<ActionResult<void>> {
+  return restoreRecord("inventory_movements", id);
 }
 
 export async function getConsolidatedInventory(): Promise<ActionResult<ConsolidatedInventory[]>> {

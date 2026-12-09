@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import Image from "next/image";
 
 export function LoginForm({
   className,
@@ -42,7 +43,14 @@ export function LoginForm({
       // Update this route to redirect to an authenticated route. The user already has an active session.
       router.push("/dashboard");
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "An error occurred");
+      const msg = error instanceof Error ? error.message : "";
+      setError(
+        /invalid login credentials/i.test(msg)
+          ? "E-mail ou senha incorretos."
+          : /email not confirmed/i.test(msg)
+            ? "E-mail ainda não confirmado."
+            : "Não foi possível entrar. Tente novamente.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -51,8 +59,16 @@ export function LoginForm({
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">Marcelo Silk Screen</CardTitle>
+        <CardHeader className="items-center text-center">
+          <Image
+            src="/images/logo.png"
+            alt="Marcelo Silk Screen"
+            width={240}
+            height={75}
+            className="mb-2 h-auto w-60"
+            priority
+          />
+          <CardTitle className="sr-only">Marcelo Silk Screen</CardTitle>
           <CardDescription>
             Faça login para acessar o sistema
           </CardDescription>

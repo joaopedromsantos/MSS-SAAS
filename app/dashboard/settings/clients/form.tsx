@@ -60,7 +60,7 @@ export function ClientForm({ initialData, onSuccess }: ClientFormProps) {
 
       const { error } = await supabase.storage
         .from(STORAGE_BUCKET)
-        .upload(path, compressed, { cacheControl: "3600", upsert: true, contentType: compressed.type });
+        .upload(path, compressed, { cacheControl: "3600", upsert: false, contentType: compressed.type });
 
       if (error) {
         toast.error(`Erro ao enviar logo: ${error.message}`);
@@ -174,7 +174,7 @@ export function ClientForm({ initialData, onSuccess }: ClientFormProps) {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Upload className="mr-2 h-4 w-4" />
-                  {isUploading ? "A enviar..." : "Escolher imagem"}
+                  {isUploading ? "Enviando..." : "Escolher imagem"}
                 </Button>
                 <Button
                   type="button"
@@ -212,7 +212,7 @@ export function ClientForm({ initialData, onSuccess }: ClientFormProps) {
         <div className="flex justify-end space-x-2 pt-4">
           <Button type="submit" disabled={disabled}>
             {isPending
-              ? "A guardar..."
+              ? "Salvando..."
               : initialData
                 ? "Guardar alterações"
                 : "Criar cliente"}

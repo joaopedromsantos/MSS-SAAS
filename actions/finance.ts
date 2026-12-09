@@ -63,12 +63,35 @@ export async function markOrdersAsBilled(orderIds: string[], billedAt?: string):
   if (denied) return denied;
 
   if (orderIds.length === 0) {
-    void log({ action: "UPDATE", entity: "billing", status: "FAILED", metadata: { error: "At least one order ID is required" } });
-    return { success: false, error: "At least one order ID is required" };
+    void log({ action: "UPDATE", entity: "billing", status: "FAILED", metadata: { error: "Selecione ao menos um pedido." } });
+    return { success: false, error: "Selecione ao menos um pedido." };
   }
 
   try {
     const supabase = await createClient();
+
+    // Validações no servidor: não confiar só na checagem da tela.
+    const { data: targets, error: fetchError } = await supabase
+      .from("orders")
+      .select("id, client_id, production_status, is_billed, deleted_at")
+      .in("id", orderIds);
+    if (fetchError) return { success: false, error: fetchError.message };
+    if (!targets || targets.length !== orderIds.length) {
+      return { success: false, error: "Um ou mais pedidos não foram encontrados." };
+    }
+    if (new Set(targets.map((o) => o.client_id)).size > 1) {
+      return { success: false, error: "Selecione apenas pedidos da mesma empresa." };
+    }
+    if (targets.some((o) => o.deleted_at)) {
+      return { success: false, error: "Há pedidos excluídos na seleção." };
+    }
+    if (targets.some((o) => o.production_status !== "COMPLETED")) {
+      return { success: false, error: "Só é possível cobrar pedidos com produção concluída." };
+    }
+    if (targets.some((o) => o.is_billed)) {
+      return { success: false, error: "Há pedidos que já foram cobrados." };
+    }
+
     const { data, error } = await supabase
       .from("orders")
       .update({ is_billed: true, billed_nf: null, billed_at: billedAt ?? new Date().toISOString() })
@@ -96,8 +119,8 @@ export async function markOrdersAsUnbilled(orderIds: string[]): Promise<ActionRe
   if (denied) return denied;
 
   if (orderIds.length === 0) {
-    void log({ action: "UPDATE", entity: "billing", status: "FAILED", metadata: { error: "At least one order ID is required" } });
-    return { success: false, error: "At least one order ID is required" };
+    void log({ action: "UPDATE", entity: "billing", status: "FAILED", metadata: { error: "Selecione ao menos um pedido." } });
+    return { success: false, error: "Selecione ao menos um pedido." };
   }
 
   try {
@@ -115,7 +138,7 @@ export async function markOrdersAsUnbilled(orderIds: string[]): Promise<ActionRe
 
     const oic = (data || []).map((o) => o.oic).filter(Boolean).join(", ") || null;
     void log({ action: "UPDATE", entity: "billing", metadata: { after: { oic }, order_ids: orderIds, is_billed: false, count: orderIds.length } });
-    revalidatePath("/");
+    revalidatePath("/dashboard/financeiro");
     return { success: true, data: data || [] };
   } catch (error) {
     const msg = error instanceof Error ? error.message : "An unexpected error occurred";
@@ -127,7 +150,7 @@ export async function markOrdersAsUnbilled(orderIds: string[]): Promise<ActionRe
 export async function getUnbilledOrders(): Promise<ActionResult<Order[]>> {
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("orders").select("*").eq("is_billed", false).order("order_date", { ascending: false });
+    const { data, error } = await supabase.from("orders").select("*").is("deleted_at", null).eq("is_billed", false).order("order_date", { ascending: false });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
   } catch (error) {
@@ -138,7 +161,7 @@ export async function getUnbilledOrders(): Promise<ActionResult<Order[]>> {
 export async function getBilledOrders(): Promise<ActionResult<Order[]>> {
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("orders").select("*").eq("is_billed", true).order("order_date", { ascending: false });
+    const { data, error } = await supabase.from("orders").select("*").is("deleted_at", null).eq("is_billed", true).order("order_date", { ascending: false });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
   } catch (error) {
@@ -155,7 +178,7 @@ export async function getFinancialSummary(): Promise<ActionResult<{
 }>> {
   try {
     const supabase = await createClient();
-    const { data: allOrders, error: allError } = await supabase.from("orders").select("quantity, is_billed");
+    const { data: allOrders, error: allError } = await supabase.from("orders").select("quantity, is_billed").is("deleted_at", null);
     if (allError) return { success: false, error: allError.message };
 
     const orders = allOrders || [];

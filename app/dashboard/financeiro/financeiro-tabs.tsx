@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { sanitizeOic } from "@/lib/oic";
 import { markOrdersAsUnbilled } from "@/actions/finance";
 
 import { DataTable, type FilterConfig, type TextFilterConfig } from "../estoque/data-table";
@@ -52,7 +53,7 @@ export function FinanceiroTabs({
   }));
 
   const oicTextFilter: TextFilterConfig[] = [
-    { columnId: "oic", label: "OIC", placeholder: "Buscar OIC..." },
+    { columnId: "oic", label: "OIC", placeholder: "Buscar OIC...", sanitize: sanitizeOic },
   ];
 
   const sharedFilters: FilterConfig[] = useMemo(() => {

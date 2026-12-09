@@ -43,6 +43,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { ExportMenu } from "@/components/export-menu";
+import type { TableExportConfig } from "@/lib/export/table-export";
 
 export interface FilterOption {
   value: string;
@@ -60,6 +62,9 @@ export interface TextFilterConfig {
   columnId: string;
   label: string;
   placeholder?: string;
+  /** Limpa o texto digitado (ex.: OIC só aceita números e "/"). */
+  sanitize?: (value: string) => string;
+  inputMode?: "text" | "numeric";
 }
 
 export interface DateFilterConfig {
@@ -109,6 +114,8 @@ interface DataTableProps<TData, TValue> {
   enableRowSelection?: boolean;
   getRowId?: (row: TData, index: number) => string;
   onSelectionChange?: (selectedRows: TData[]) => void;
+  /** Mostra o botão "Exportar" (TXT, CSV, PDF) com todas as linhas filtradas. */
+  exportConfig?: TableExportConfig<TData>;
 }
 
 const ALL_VALUE = "__all__";
@@ -122,6 +129,7 @@ export function DataTable<TData, TValue>({
   enableRowSelection = false,
   getRowId,
   onSelectionChange,
+  exportConfig,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -197,6 +205,36 @@ export function DataTable<TData, TValue>({
     );
   }
 
+  /** Descreve os filtros ativos para o cabeçalho da exportação. */
+  function describeFilters(): string[] {
+    const out: string[] = [];
+    for (const f of columnFilters) {
+      if (dateFilter && f.id === dateFilter.columnId) {
+        const { from, to } = (f.value ?? {}) as DateRange;
+        const a = from ?? to;
+        const b = to ?? from;
+        if (!a || !b) continue;
+        const fa = new Date(a).toLocaleDateString("pt-BR");
+        const fb = new Date(b).toLocaleDateString("pt-BR");
+        out.push(`Data: ${fa === fb ? fa : `${fa} a ${fb}`}`);
+        continue;
+      }
+      const text = textFilters?.find((t) => t.columnId === f.id);
+      if (text) {
+        if (f.value) out.push(`${text.label}: ${String(f.value)}`);
+        continue;
+      }
+      const dropdown = filters?.find((d) => d.columnId === f.id);
+      if (dropdown) {
+        const label =
+          dropdown.options.find((o) => o.value === f.value)?.label ??
+          String(f.value);
+        out.push(`${dropdown.label}: ${label}`);
+      }
+    }
+    return out;
+  }
+
   function getFilterValue(columnId: string): string {
     const current = table.getColumn(columnId)?.getFilterValue();
     return typeof current === "string" ? current : ALL_VALUE;
@@ -204,7 +242,7 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="space-y-4 w-full">
-      {(dateFilter || (filters && filters.length > 0) || (textFilters && textFilters.length > 0)) && (
+      {(exportConfig || dateFilter || (filters && filters.length > 0) || (textFilters && textFilters.length > 0)) && (
         <div className="flex flex-wrap items-center gap-2">
           {dateFilter && (
             <DateRangePicker
@@ -226,8 +264,14 @@ export function DataTable<TData, TValue>({
               <Input
                 className="h-8 min-w-[120px] w-auto text-sm"
                 placeholder={filter.placeholder ?? `Buscar ${filter.label}...`}
+                inputMode={filter.inputMode}
                 value={getTextFilterValue(filter.columnId)}
-                onChange={(e) => handleTextFilterChange(filter.columnId, e.target.value)}
+                onChange={(e) =>
+                  handleTextFilterChange(
+                    filter.columnId,
+                    filter.sanitize ? filter.sanitize(e.target.value) : e.target.value,
+                  )
+                }
               />
             </div>
           ))}
@@ -270,6 +314,18 @@ export function DataTable<TData, TValue>({
               <X className="h-3.5 w-3.5" />
               Limpar ({dropdownFilterCount})
             </Button>
+          )}
+
+          {exportConfig && (
+            <div className="ml-auto">
+              <ExportMenu
+                config={exportConfig}
+                getRows={() =>
+                  table.getPrePaginationRowModel().rows.map((r) => r.original)
+                }
+                getFilters={describeFilters}
+              />
+            </div>
           )}
         </div>
       )}

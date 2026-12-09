@@ -1,4 +1,5 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import { getCurrentUser, type CurrentUser } from "./get-current-user";
 import { can, type Capability } from "./can";
 
@@ -49,4 +50,15 @@ export async function gate(
     if (isAuthError(err)) return { success: false, error: err.message };
     throw err;
   }
+}
+
+/**
+ * Guarda de página (Server Component): redireciona para login/forbidden se
+ * o usuário não tiver a capability. Complementa a checagem do proxy.
+ */
+export async function requirePageCapability(cap: Capability): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/auth/login");
+  if (!can(user.role, cap)) redirect("/forbidden");
+  return user;
 }

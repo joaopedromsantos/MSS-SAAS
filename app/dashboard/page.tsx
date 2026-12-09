@@ -12,7 +12,7 @@ export default function DashboardPage() {
           <div className="flex flex-col items-center max-w-2xl text-center">
             <div className="relative w-64 h-24 mb-8">
               <Image
-                src="/images/logo-hero.png"
+                src="/images/logo.png"
                 alt="Marcelo Silk Screen Logo"
                 fill
                 className="object-contain"
@@ -43,7 +43,7 @@ async function AdminDashboardWrapper() {
         <div className="flex flex-col items-center max-w-2xl text-center">
           <div className="relative w-64 h-24 mb-8">
             <Image
-              src="/images/logo-hero.png"
+              src="/images/logo.png"
               alt="Marcelo Silk Screen Logo"
               fill
               className="object-contain"
@@ -71,7 +71,7 @@ async function AdminDashboardWrapper() {
       <div className="flex flex-col items-center max-w-2xl text-center">
         <div className="relative w-64 h-24 mb-8">
           <Image
-            src="/images/logo-hero.png"
+            src="/images/logo.png"
             alt="Marcelo Silk Screen Logo"
             fill
             className="object-contain"

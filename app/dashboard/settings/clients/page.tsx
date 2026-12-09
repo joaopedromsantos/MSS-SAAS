@@ -1,3 +1,4 @@
+import { requirePageCapability } from "@/lib/auth/require-role";
 import {
   Dialog,
   DialogContent,
@@ -13,12 +14,14 @@ import { DataTable } from "./data-table";
 import { columns } from "./columns";
 
 export default async function ClientsPage() {
+  await requirePageCapability("settings.manage");
   const supabase = await createClient();
 
   // Busca os dados diretamente do banco no servidor (Server Component)
   const { data: clients, error } = await supabase
     .from("clients")
     .select("*")
+    .is("deleted_at", null)
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -30,9 +33,9 @@ export default async function ClientsPage() {
     <div className="w-full px-4 py-10 md:container md:mx-auto">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Clients</h1>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Clientes</h1>
           <p className="text-sm md:text-base text-muted-foreground">
-            Manage your company clients here.
+            Gerencie as empresas clientes.
           </p>
         </div>
 
@@ -40,12 +43,12 @@ export default async function ClientsPage() {
         <Dialog>
           <DialogTrigger asChild>
             <Button className="w-full md:w-auto">
-              <Plus className="mr-2 h-4 w-4" /> Add New Client
+              <Plus className="mr-2 h-4 w-4" /> Novo Cliente
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create New Client</DialogTitle>
+              <DialogTitle>Novo Cliente</DialogTitle>
             </DialogHeader>
             <ClientForm />
           </DialogContent>

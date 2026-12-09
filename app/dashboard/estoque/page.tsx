@@ -1,3 +1,4 @@
+import { requirePageCapability } from "@/lib/auth/require-role";
 import { Plus, TrendingUp, TrendingDown, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +16,7 @@ import type { ConsolidatedInventory } from "@/types/database";
 import type { MovementWithDetails } from "./columns-movements";
 
 export default async function EstoquePage() {
+  await requirePageCapability("inventory.manage");
   const supabase = await createClient();
 
   const [consolidatedRes, movementsRes, clientsRes, weightsRes, bagTypesRes] =
@@ -28,10 +30,11 @@ export default async function EstoquePage() {
         .select(
           `*, client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
         )
+        .is("deleted_at", null)
         .order("movement_date", { ascending: false }),
-      supabase.from("clients").select("id, name").order("name"),
-      supabase.from("weights").select("id, name").order("name"),
-      supabase.from("bag_types").select("id, name").order("name"),
+      supabase.from("clients").select("id, name").is("deleted_at", null).order("name"),
+      supabase.from("weights").select("id, name").is("deleted_at", null).order("name"),
+      supabase.from("bag_types").select("id, name").is("deleted_at", null).order("name"),
     ]);
 
   const consolidated = (consolidatedRes.data ?? []) as ConsolidatedInventory[];

@@ -17,6 +17,7 @@ import {
   type DateRange,
 } from "@/components/ui/date-range-picker";
 import { cn } from "@/lib/utils";
+import { sanitizeOic } from "@/lib/oic";
 
 import { GalleryGrid } from "./gallery-grid";
 import type { FotosArtesLookup, GalleryItem } from "./types";
@@ -178,7 +179,7 @@ export function FotosArtesTabs({
             className="h-8 min-w-[120px] w-auto text-sm"
             placeholder="Buscar OIC..."
             value={oic}
-            onChange={(e) => setOic(e.target.value)}
+            onChange={(e) => setOic(sanitizeOic(e.target.value))}
           />
         </div>
 

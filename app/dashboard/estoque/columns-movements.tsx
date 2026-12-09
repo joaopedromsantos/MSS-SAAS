@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { ColumnDef } from "@tanstack/react-table";
 import { Eye, MoreHorizontal, Pencil, Trash, ArrowUpDown } from "lucide-react";
+import { useConfirm } from "@/components/confirm-provider";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -53,7 +54,7 @@ function MovementViewModal({ movement }: { movement: MovementWithDetails }) {
       <div>
         <dt className="text-muted-foreground text-xs">Data</dt>
         <dd className="font-medium">
-          {new Date(movement.movement_date).toLocaleDateString("pt-PT")}
+          {new Date(movement.movement_date).toLocaleDateString("pt-BR")}
         </dd>
       </div>
       <div>
@@ -115,15 +116,28 @@ const MovementActions = ({
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const handleDelete = () => {
-    if (!confirm("Tem a certeza que deseja apagar esta movimentação?")) return;
+  const confirm = useConfirm();
+
+  const handleDelete = async () => {
+    const ok = await confirm({
+      title: "Excluir movimentação?",
+      description:
+        "A movimentação vai para a Lixeira e deixa de contar no estoque consolidado. Dá para restaurar depois.",
+      details: [
+        { label: "Tipo", value: movement.type === "IN" ? "Entrada" : "Saída" },
+        { label: "Cliente", value: movement.client?.name ?? "—" },
+        { label: "Quantidade", value: (movement.quantity ?? 0).toLocaleString("pt-BR") },
+        { label: "Data", value: new Date(movement.movement_date).toLocaleDateString("pt-BR") },
+      ],
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await deleteInventoryMovement(movement.id);
       if (result?.error) {
         toast.error(result.error);
         return;
       }
-      toast.success("Movimentação apagada!");
+      toast.success("Movimentação enviada para a Lixeira.");
       router.refresh();
     });
   };
@@ -148,9 +162,9 @@ const MovementActions = ({
             <Pencil className="mr-2 h-4 w-4" />
             Editar
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleDelete} className="text-red-600">
+          <DropdownMenuItem onClick={handleDelete} variant="destructive">
             <Trash className="mr-2 h-4 w-4" />
-            Apagar
+            Excluir
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

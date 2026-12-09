@@ -1,5 +1,6 @@
 "use server";
 
+import { softDeleteRecord, restoreRecord } from "@/lib/soft-delete";
 import { createClient } from "@/lib/supabase/server";
 import {
   createWeightSchema,
@@ -25,7 +26,7 @@ type ActionResult<T = unknown> = {
 export async function getWeights(): Promise<ActionResult<Weight[]>> {
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("weights").select("*").order("name", { ascending: true });
+    const { data, error } = await supabase.from("weights").select("*").is("deleted_at", null).order("name", { ascending: true });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
   } catch (error) {
@@ -102,27 +103,13 @@ export async function updateWeight(id: string, input: unknown): Promise<ActionRe
   }
 }
 
+/** Exclusão lógica: o registro vai para a Lixeira e pode ser restaurado. */
 export async function deleteWeight(id: string): Promise<ActionResult<void>> {
-  const denied = await gate("settings.manage");
-  if (denied) return denied;
+  return softDeleteRecord("weights", id);
+}
 
-  try {
-    const supabase = await createClient();
-    const { data: before } = await supabase.from("weights").select("*").eq("id", id).single();
-
-    const { error } = await supabase.from("weights").delete().eq("id", id);
-    if (error) {
-      void log({ action: "DELETE", entity: "weights", record_id: id, status: "FAILED", metadata: { error: error.message } });
-      return { success: false, error: error.message };
-    }
-    void log({ action: "DELETE", entity: "weights", record_id: id, metadata: { before } });
-    revalidatePath("/");
-    return { success: true };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "An unexpected error occurred";
-    void log({ action: "DELETE", entity: "weights", record_id: id, status: "FAILED", metadata: { error: msg } });
-    return { success: false, error: msg };
-  }
+export async function restoreWeight(id: string): Promise<ActionResult<void>> {
+  return restoreRecord("weights", id);
 }
 
 // =============================================================================
@@ -132,7 +119,7 @@ export async function deleteWeight(id: string): Promise<ActionResult<void>> {
 export async function getBagTypes(): Promise<ActionResult<BagType[]>> {
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("bag_types").select("*").order("name", { ascending: true });
+    const { data, error } = await supabase.from("bag_types").select("*").is("deleted_at", null).order("name", { ascending: true });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
   } catch (error) {
@@ -209,25 +196,11 @@ export async function updateBagType(id: string, input: unknown): Promise<ActionR
   }
 }
 
+/** Exclusão lógica: o registro vai para a Lixeira e pode ser restaurado. */
 export async function deleteBagType(id: string): Promise<ActionResult<void>> {
-  const denied = await gate("settings.manage");
-  if (denied) return denied;
+  return softDeleteRecord("bag_types", id);
+}
 
-  try {
-    const supabase = await createClient();
-    const { data: before } = await supabase.from("bag_types").select("*").eq("id", id).single();
-
-    const { error } = await supabase.from("bag_types").delete().eq("id", id);
-    if (error) {
-      void log({ action: "DELETE", entity: "bag_types", record_id: id, status: "FAILED", metadata: { error: error.message } });
-      return { success: false, error: error.message };
-    }
-    void log({ action: "DELETE", entity: "bag_types", record_id: id, metadata: { before } });
-    revalidatePath("/");
-    return { success: true };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "An unexpected error occurred";
-    void log({ action: "DELETE", entity: "bag_types", record_id: id, status: "FAILED", metadata: { error: msg } });
-    return { success: false, error: msg };
-  }
+export async function restoreBagType(id: string): Promise<ActionResult<void>> {
+  return restoreRecord("bag_types", id);
 }

@@ -1,3 +1,4 @@
+import { requirePageCapability } from "@/lib/auth/require-role";
 import {
   Dialog,
   DialogContent,
@@ -13,11 +14,13 @@ import { DataTable } from "./data-table";
 import { columns } from "./columns";
 
 export default async function BagTypesPage() {
+  await requirePageCapability("settings.manage");
   const supabase = await createClient();
 
   const { data: bagTypes, error } = await supabase
     .from("bag_types")
     .select("*")
+    .is("deleted_at", null)
     .order("created_at", { ascending: false });
 
   if (error) {

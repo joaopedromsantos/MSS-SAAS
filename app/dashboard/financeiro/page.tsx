@@ -1,3 +1,4 @@
+import { requirePageCapability } from "@/lib/auth/require-role";
 import { DollarSign, FileCheck2, Hourglass } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
@@ -5,19 +6,21 @@ import { FinanceiroTabs } from "./financeiro-tabs";
 import type { BillingOrder } from "./types";
 
 export default async function FinanceiroPage() {
+  await requirePageCapability("finance.manage");
   const supabase = await createClient();
 
   const [ordersRes, clientsRes, weightsRes, bagTypesRes] = await Promise.all([
     supabase
       .from("orders")
       .select(
-        `*, client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
+        `*, client:clients(id, name, logo_url), weight:weights(id, name), bag_type:bag_types(id, name)`,
       )
+      .is("deleted_at", null)
       .eq("production_status", "COMPLETED")
       .order("order_date", { ascending: false }),
-    supabase.from("clients").select("id, name").order("name"),
-    supabase.from("weights").select("id, name").order("name"),
-    supabase.from("bag_types").select("id, name").order("name"),
+    supabase.from("clients").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("weights").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("bag_types").select("id, name").is("deleted_at", null).order("name"),
   ]);
 
   const orders = (ordersRes.data ?? []) as unknown as BillingOrder[];
