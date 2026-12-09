@@ -1,5 +1,6 @@
 "use server";
 
+import { softDeleteRecord, restoreRecord } from "@/lib/soft-delete";
 import { createClient } from "@/lib/supabase/server";
 import {
   createOrderSchema,
@@ -11,6 +12,9 @@ import type { Order } from "@/types/database";
 import { revalidatePath } from "next/cache";
 import { log } from "@/lib/audit/log";
 import { gate } from "@/lib/auth/require-role";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/can";
+import { z } from "zod";
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -30,6 +34,7 @@ export async function getOrders(): Promise<ActionResult<Order[]>> {
     const { data, error } = await supabase
       .from("orders")
       .select("*")
+      .is("deleted_at", null)
       .order("order_date", { ascending: false });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
@@ -52,6 +57,7 @@ export async function getOrdersWithDetails(): Promise<
       .select(
         `*, client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
       )
+      .is("deleted_at", null)
       .order("order_date", { ascending: false });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
@@ -189,6 +195,23 @@ export async function updateOrder(
       .eq("id", id)
       .single();
 
+    if (!before) return { success: false, error: "Pedido não encontrado." };
+    if (before.deleted_at) {
+      return { success: false, error: "Pedido está na Lixeira. Restaure antes de editar." };
+    }
+    if (before.is_billed) {
+      const locked = (["quantity", "client_id", "weight_id", "bag_type_id"] as const).filter(
+        (k) => validated.data[k] !== undefined && validated.data[k] !== before[k],
+      );
+      if (locked.length > 0) {
+        return {
+          success: false,
+          error:
+            "Pedido já cobrado: cliente, peso, tipo e quantidade não podem mudar. Volte a cobrança para pendente no Financeiro antes.",
+        };
+      }
+    }
+
     const { data, error } = await supabase
       .from("orders")
       .update(validated.data)
@@ -256,10 +279,27 @@ export async function updateProductionStatus(
     const { data: before } = await supabase
       .from("orders")
       .select(
-        "oic, production_status, production_photo_urls, production_completed_at",
+        "oic, production_status, production_photo_urls, production_completed_at, is_billed, deleted_at",
       )
       .eq("id", id)
       .single();
+
+    if (!before) return { success: false, error: "Pedido não encontrado." };
+    if (before.deleted_at) {
+      return { success: false, error: "Pedido está na Lixeira." };
+    }
+    const reopening =
+      before.production_status === "COMPLETED" &&
+      validated.data.production_status === "PENDING";
+    if (reopening) {
+      const me = await getCurrentUser();
+      if (!me || !can(me.role, "orders.edit")) {
+        return { success: false, error: "Só gerente ou administrador pode reabrir a produção." };
+      }
+      if (before.is_billed) {
+        return { success: false, error: "Pedido já cobrado. Volte a cobrança para pendente antes de reabrir." };
+      }
+    }
 
     const updateData: Partial<
       Pick<
@@ -279,6 +319,8 @@ export async function updateProductionStatus(
         validated.data.production_completed_at;
     } else if (validated.data.production_status === "COMPLETED") {
       updateData.production_completed_at = new Date().toISOString();
+    } else if (reopening) {
+      updateData.production_completed_at = null;
     }
 
     const { data, error } = await supabase
@@ -321,51 +363,84 @@ export async function updateProductionStatus(
   }
 }
 
-export async function deleteOrder(id: string): Promise<ActionResult<void>> {
-  const denied = await gate("orders.delete");
+const productionPhotosSchema = z.array(z.string().url("URL inválida")).max(50, "Máximo de 50 fotos por pedido");
+
+/**
+ * Atualiza só as fotos de produção. Liberado para quem faz produção
+ * (inclusive o perfil Produção), sem permitir editar o resto do pedido.
+ * Remover uma foto só a tira do pedido — o arquivo continua no storage.
+ */
+export async function updateProductionPhotos(
+  id: string,
+  urls: unknown,
+): Promise<ActionResult<Order>> {
+  const denied = await gate("orders.production");
   if (denied) return denied;
+
+  const validated = productionPhotosSchema.safeParse(urls);
+  if (!validated.success) {
+    return { success: false, error: validated.error.issues.map((e) => e.message).join(", ") };
+  }
 
   try {
     const supabase = await createClient();
     const { data: before } = await supabase
       .from("orders")
-      .select("*")
+      .select("oic, production_photo_urls, deleted_at")
       .eq("id", id)
       .single();
+    if (!before) return { success: false, error: "Pedido não encontrado." };
+    if (before.deleted_at) return { success: false, error: "Pedido está na Lixeira." };
 
-    const { error } = await supabase.from("orders").delete().eq("id", id);
+    const { data, error } = await supabase
+      .from("orders")
+      .update({ production_photo_urls: validated.data })
+      .eq("id", id)
+      .select()
+      .single();
 
     if (error) {
       void log({
-        action: "DELETE",
+        action: "UPDATE",
         entity: "orders",
         record_id: id,
         status: "FAILED",
-        metadata: { error: error.message },
+        metadata: { error: error.message, context: "production_photos" },
       });
       return { success: false, error: error.message };
     }
 
     void log({
-      action: "DELETE",
+      action: "UPDATE",
       entity: "orders",
       record_id: id,
-      metadata: { before },
+      metadata: {
+        before: { oic: before.oic, production_photo_urls: before.production_photo_urls },
+        after: { oic: before.oic, production_photo_urls: validated.data },
+        context: "production_photos",
+      },
     });
-    revalidatePath("/");
-    return { success: true };
+    revalidatePath("/", "layout");
+    return { success: true, data };
   } catch (error) {
-    const msg =
-      error instanceof Error ? error.message : "An unexpected error occurred";
-    void log({
-      action: "DELETE",
-      entity: "orders",
-      record_id: id,
-      status: "FAILED",
-      metadata: { error: msg },
-    });
-    return { success: false, error: msg };
+    return { success: false, error: error instanceof Error ? error.message : "Erro inesperado." };
   }
+}
+
+/** Volta um pedido concluído para "Pendente" (gerente/admin; só se não cobrado). */
+export async function reopenProduction(id: string): Promise<ActionResult<Order>> {
+  const denied = await gate("orders.edit");
+  if (denied) return denied;
+  return updateProductionStatus(id, { production_status: "PENDING" });
+}
+
+/** Exclusão lógica: o registro vai para a Lixeira e pode ser restaurado. */
+export async function deleteOrder(id: string): Promise<ActionResult<void>> {
+  return softDeleteRecord("orders", id);
+}
+
+export async function restoreOrder(id: string): Promise<ActionResult<void>> {
+  return restoreRecord("orders", id);
 }
 
 export async function markAsDelivered(
@@ -454,6 +529,7 @@ export async function getOrdersByProductionStatus(
     const { data, error } = await supabase
       .from("orders")
       .select("*")
+      .is("deleted_at", null)
       .eq("production_status", status)
       .order("order_date", { ascending: false });
     if (error) return { success: false, error: error.message };
@@ -475,6 +551,7 @@ export async function getOrdersByBillingStatus(
     const { data, error } = await supabase
       .from("orders")
       .select("*")
+      .is("deleted_at", null)
       .eq("is_billed", isBilled)
       .order("order_date", { ascending: false });
     if (error) return { success: false, error: error.message };

@@ -11,6 +11,7 @@ import {
   FileImage,
   Image as ImageIcon,
 } from "lucide-react";
+import { useConfirm } from "@/components/confirm-provider";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -168,9 +169,22 @@ function DeliveryActions({
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const handleMarkDelivered = () => {
-    if (!confirm("Tem a certeza que deseja marcar este pedido como entregue?"))
-      return;
+  const confirm = useConfirm();
+  const details = [
+    { label: "Cliente", value: order.client?.name ?? "—" },
+    { label: "OIC", value: order.oic ?? "—" },
+    { label: "Quantidade", value: (order.quantity ?? 0).toLocaleString("pt-BR") },
+  ];
+
+  const handleMarkDelivered = async () => {
+    const ok = await confirm({
+      title: "Marcar como entregue?",
+      description: "A entrega é registrada com a data e hora de agora. Dá para desfazer depois.",
+      details,
+      confirmLabel: "Marcar como entregue",
+      variant: "default",
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await markAsDelivered(order.id);
       if (!result.success) {
@@ -182,9 +196,15 @@ function DeliveryActions({
     });
   };
 
-  const handleRevertDelivery = () => {
-    if (!confirm("Tem a certeza que deseja reverter a entrega deste pedido?"))
-      return;
+  const handleRevertDelivery = async () => {
+    const ok = await confirm({
+      title: "Desfazer entrega?",
+      description: "O pedido volta para as entregas pendentes (ou atrasadas).",
+      details,
+      confirmLabel: "Desfazer entrega",
+      variant: "default",
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await markAsDelivered(order.id, { delivered_at: null });
       if (!result.success) {

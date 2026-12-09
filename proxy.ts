@@ -44,8 +44,18 @@ export async function proxy(request: NextRequest) {
   const isPrivate =
     pathname.startsWith("/dashboard") || pathname.startsWith("/admin");
 
+  // Rotas de /auth que precisam funcionar mesmo logado (fluxo de troca de senha).
+  const authAllowedWhenLoggedIn =
+    pathname.startsWith("/auth/update-password") ||
+    pathname.startsWith("/auth/confirm") ||
+    pathname.startsWith("/auth/error");
+
   // Já logado tentando acessar login ou home → manda para o dashboard
-  if (user && (pathname === "/" || pathname.startsWith("/auth/"))) {
+  if (
+    user &&
+    (pathname === "/" ||
+      (pathname.startsWith("/auth/") && !authAllowedWhenLoggedIn))
+  ) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);
@@ -64,12 +74,22 @@ export async function proxy(request: NextRequest) {
   const matchedRule = ROUTE_RULES.find((r) => r.pattern.test(pathname));
   if (!matchedRule) return response;
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single();
-  const role: RoleType = (profile?.role as RoleType) ?? "USER";
+
+  // Falha ao ler o perfil (rede, token em renovação, etc.): não rebaixa o
+  // usuário para "Produção" — deixa a página checar a permissão no servidor.
+  if (profileError || !profile?.role) {
+    console.error("[proxy] falha ao ler perfil", {
+      pathname,
+      error: profileError?.message,
+    });
+    return response;
+  }
+  const role = profile.role as RoleType;
 
   if (!can(role, matchedRule.capability)) {
     const url = request.nextUrl.clone();

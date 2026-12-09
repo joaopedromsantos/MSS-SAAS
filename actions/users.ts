@@ -43,7 +43,7 @@ export async function listUsers(): Promise<ActionResult<UserRow[]>> {
   }
 }
 
-const VALID_ROLES: RoleType[] = ["ADMIN", "MANAGER", "USER"];
+const VALID_ROLES: RoleType[] = ["DEV", "ADMIN", "MANAGER", "USER"];
 
 export async function updateUserRole(
   userId: string,
@@ -79,6 +79,14 @@ export async function updateUserRole(
 
     if (target.role === role) {
       return { success: true, data: target as UserRow };
+    }
+
+    // Só um Dev pode conceder ou alterar a permissão Dev.
+    if ((role === "DEV" || target.role === "DEV") && me?.role !== "DEV") {
+      return {
+        success: false,
+        error: "Apenas um Dev pode conceder ou alterar a permissão Dev.",
+      };
     }
 
     // Bloqueia rebaixar o último ADMIN

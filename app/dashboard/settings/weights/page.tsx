@@ -1,3 +1,4 @@
+import { requirePageCapability } from "@/lib/auth/require-role";
 import {
   Dialog,
   DialogContent,
@@ -13,11 +14,13 @@ import { DataTable } from "./data-table";
 import { columns } from "./columns";
 
 export default async function WeightsPage() {
+  await requirePageCapability("settings.manage");
   const supabase = await createClient();
 
   const { data: weights, error } = await supabase
     .from("weights")
     .select("*")
+    .is("deleted_at", null)
     .order("created_at", { ascending: false });
 
   if (error) {

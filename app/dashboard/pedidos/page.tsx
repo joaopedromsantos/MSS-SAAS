@@ -18,10 +18,11 @@ export default async function PedidosPage() {
       .select(
         `*, client:clients(id, name, logo_url), weight:weights(id, name), bag_type:bag_types(id, name)`,
       )
+      .is("deleted_at", null)
       .order("order_date", { ascending: false }),
-    supabase.from("clients").select("id, name").order("name"),
-    supabase.from("weights").select("id, name").order("name"),
-    supabase.from("bag_types").select("id, name").order("name"),
+    supabase.from("clients").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("weights").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("bag_types").select("id, name").is("deleted_at", null).order("name"),
   ]);
 
   console.log("3. Buscas finalizadas! Verificando erros...");

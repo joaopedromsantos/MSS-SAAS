@@ -19,6 +19,10 @@ import {
   type LookupData,
 } from "./columns-orders";
 import { OrderCards } from "./order-cards";
+import { pedidosExport } from "./export-config";
+import { ExportMenu } from "@/components/export-menu";
+import type { TableExportConfig } from "@/lib/export/table-export";
+import { sanitizeOic } from "@/lib/oic";
 import type { RoleType } from "@/types/database";
 
 type Tab = "all" | "pending" | "completed";
@@ -109,7 +113,7 @@ export function PedidosTabs({ orders, lookup, role }: PedidosTabsProps) {
   const bagTypeOptions = uniqueSorted(orders.map((r) => r.bag_type?.name));
 
   const textFilters: TextFilterConfig[] = [
-    { columnId: "oic", label: "OIC", placeholder: "Buscar OIC..." },
+    { columnId: "oic", label: "OIC", placeholder: "Buscar OIC...", sanitize: sanitizeOic },
   ];
 
   const filters: FilterConfig[] = [
@@ -154,6 +158,23 @@ export function PedidosTabs({ orders, lookup, role }: PedidosTabsProps) {
   ];
 
   const isCards = viewMode === "cards";
+
+  const exportConfig = useMemo(() => pedidosExport(activeTab), [activeTab]);
+
+  function describeCardFilters(): string[] {
+    const out: string[] = [];
+    if (cardOic) out.push(`OIC: ${cardOic}`);
+    if (cardClient !== ALL_VALUE) out.push(`Cliente: ${cardClient}`);
+    if (cardWeight !== ALL_VALUE) out.push(`Peso: ${cardWeight} kg`);
+    if (cardBagType !== ALL_VALUE) out.push(`Tipo de Saca: ${cardBagType}`);
+    return out;
+  }
+
+  const cardExport = {
+    config: exportConfig,
+    getRows: () => cardFiltered,
+    getFilters: describeCardFilters,
+  };
 
   return (
     <div className="space-y-4">
@@ -217,6 +238,7 @@ export function PedidosTabs({ orders, lookup, role }: PedidosTabsProps) {
           bagTypeOptions={bagTypeOptions}
           hasFilters={hasCardFilters}
           onClear={clearCardFilters}
+          exportProps={cardExport}
         />
         <OrderCards orders={cardFiltered} lookup={lookup} role={role} />
       </div>
@@ -230,6 +252,7 @@ export function PedidosTabs({ orders, lookup, role }: PedidosTabsProps) {
             filters={filters}
             textFilters={textFilters}
             dateFilter={{ columnId: "order_date", placeholder: "Filtrar por data" }}
+            exportConfig={exportConfig}
           />
         ) : (
           <div className="space-y-3">
@@ -247,6 +270,7 @@ export function PedidosTabs({ orders, lookup, role }: PedidosTabsProps) {
               bagTypeOptions={bagTypeOptions}
               hasFilters={hasCardFilters}
               onClear={clearCardFilters}
+              exportProps={cardExport}
             />
             <OrderCards orders={cardFiltered} lookup={lookup} role={role} />
           </div>
@@ -270,6 +294,11 @@ interface CardFilterBarProps {
   bagTypeOptions: string[];
   hasFilters: boolean;
   onClear: () => void;
+  exportProps: {
+    config: TableExportConfig<OrderWithDetails>;
+    getRows: () => OrderWithDetails[];
+    getFilters: () => string[];
+  };
 }
 
 function CardFilterBar({
@@ -286,13 +315,14 @@ function CardFilterBar({
   bagTypeOptions,
   hasFilters,
   onClear,
+  exportProps,
 }: CardFilterBarProps) {
   return (
     <div className="flex flex-wrap gap-2 items-center">
       <Input
         placeholder="Buscar OIC..."
         value={oic}
-        onChange={(e) => setOic(e.target.value)}
+        onChange={(e) => setOic(sanitizeOic(e.target.value))}
         className="h-9 w-36 text-sm"
       />
 
@@ -349,6 +379,10 @@ function CardFilterBar({
           Limpar
         </Button>
       )}
+
+      <div className="ml-auto">
+        <ExportMenu {...exportProps} className="h-9 gap-1.5" />
+      </div>
     </div>
   );
 }

@@ -15,7 +15,7 @@ export type BillingOrder = {
   artwork_urls: string[];
   production_photo_urls: string[];
   production_status: "PENDING" | "COMPLETED";
-  client: { id: string; name: string } | null;
+  client: { id: string; name: string; logo_url: string | null } | null;
   weight: { id: string; name: string } | null;
   bag_type: { id: string; name: string } | null;
 };

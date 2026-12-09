@@ -9,6 +9,8 @@ import {
   deliveredColumns,
   type DeliveryOrder,
 } from "./columns-entregas";
+import { entregasExport } from "./export-config";
+import { sanitizeOic } from "@/lib/oic";
 
 type Tab = "pending" | "overdue" | "delivered";
 
@@ -47,7 +49,7 @@ export function EntregasTabs({
   }));
 
   const textFilters: TextFilterConfig[] = [
-    { columnId: "oic", label: "OIC", placeholder: "Buscar OIC..." },
+    { columnId: "oic", label: "OIC", placeholder: "Buscar OIC...", sanitize: sanitizeOic },
   ];
 
   const filters: FilterConfig[] = useMemo(
@@ -120,6 +122,7 @@ export function EntregasTabs({
           filters={filters}
           textFilters={textFilters}
           dateFilter={{ columnId: dateColumnId, placeholder: datePlaceholder }}
+          exportConfig={entregasExport("pending")}
         />
       )}
       {activeTab === "overdue" && (
@@ -129,6 +132,7 @@ export function EntregasTabs({
           filters={filters}
           textFilters={textFilters}
           dateFilter={{ columnId: dateColumnId, placeholder: datePlaceholder }}
+          exportConfig={entregasExport("overdue")}
         />
       )}
       {activeTab === "delivered" && (
@@ -138,6 +142,7 @@ export function EntregasTabs({
           filters={filters}
           textFilters={textFilters}
           dateFilter={{ columnId: dateColumnId, placeholder: datePlaceholder }}
+          exportConfig={entregasExport("delivered")}
         />
       )}
     </div>

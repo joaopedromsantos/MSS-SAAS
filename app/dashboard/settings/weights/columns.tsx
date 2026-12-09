@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Pencil, Trash, ArrowUpDown } from "lucide-react";
+import { useConfirm } from "@/components/confirm-provider";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { deleteWeight } from "@/actions/settings";
@@ -34,16 +35,22 @@ const WeightActions = ({ weight }: { weight: Weight }) => {
   const router = useRouter();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const confirm = useConfirm();
 
-  const handleDelete = () => {
-    if (!confirm("Tem a certeza que deseja apagar este peso?")) return;
+  const handleDelete = async () => {
+    const ok = await confirm({
+      title: "Excluir peso?",
+      description: "O peso sai das listas e vai para a Lixeira. Pedidos antigos continuam mostrando o nome. Dá para restaurar depois.",
+      details: [{ label: "Peso", value: String(weight.name) }],
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await deleteWeight(weight.id);
       if (result?.error) {
         toast.error(result.error);
         return;
       }
-      toast.success("Peso apagado com sucesso!");
+      toast.success("Peso enviado para a Lixeira.");
       router.refresh();
     });
   };
@@ -63,8 +70,8 @@ const WeightActions = ({ weight }: { weight: Weight }) => {
           <DropdownMenuItem onClick={() => setIsEditModalOpen(true)}>
             <Pencil className="mr-2 h-4 w-4" /> Editar
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleDelete} className="text-red-600">
-            <Trash className="mr-2 h-4 w-4" /> Apagar
+          <DropdownMenuItem onClick={handleDelete} variant="destructive">
+            <Trash className="mr-2 h-4 w-4" /> Excluir
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

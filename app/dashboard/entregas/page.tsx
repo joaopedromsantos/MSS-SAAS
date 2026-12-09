@@ -22,11 +22,12 @@ export default async function EntregasPage() {
       .select(
         `*, client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
       )
+      .is("deleted_at", null)
       .eq("production_status", "COMPLETED")
       .order("delivery_date", { ascending: true, nullsFirst: false }),
-    supabase.from("clients").select("id, name").order("name"),
-    supabase.from("weights").select("id, name").order("name"),
-    supabase.from("bag_types").select("id, name").order("name"),
+    supabase.from("clients").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("weights").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("bag_types").select("id, name").is("deleted_at", null).order("name"),
   ]);
 
   const orders = (ordersRes.data ?? []) as unknown as DeliveryOrder[];

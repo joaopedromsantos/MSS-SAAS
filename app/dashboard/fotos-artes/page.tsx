@@ -45,10 +45,11 @@ export default async function FotosArtesPage() {
         `id, order_date, oic, quantity, artwork_urls, production_photo_urls,
          client:clients(id, name), weight:weights(id, name), bag_type:bag_types(id, name)`,
       )
+      .is("deleted_at", null)
       .order("order_date", { ascending: false }),
-    supabase.from("clients").select("id, name").order("name"),
-    supabase.from("weights").select("id, name").order("name"),
-    supabase.from("bag_types").select("id, name").order("name"),
+    supabase.from("clients").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("weights").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("bag_types").select("id, name").is("deleted_at", null).order("name"),
   ]);
 
   const orders = (ordersRes.data ?? []) as unknown as OrderRow[];

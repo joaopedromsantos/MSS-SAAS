@@ -13,11 +13,18 @@ import {
   FileImage,
   Image as ImageIcon,
   Upload,
+  RotateCcw,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
-import { deleteOrder, updateOrder } from "@/actions/orders";
+import {
+  deleteOrder,
+  reopenProduction,
+  updateProductionPhotos,
+} from "@/actions/orders";
+import { useConfirm } from "@/components/confirm-provider";
 import { createClient as createBrowserClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image-compression";
 import { can } from "@/lib/auth/can";
@@ -58,6 +65,8 @@ export type OrderWithDetails = {
   artwork_urls: string[];
   production_photo_urls: string[];
   production_status: "PENDING" | "COMPLETED";
+  production_completed_at?: string | null;
+  delivered_at?: string | null;
   client: { id: string; name: string; logo_url?: string | null } | null;
   weight: { id: string; name: string } | null;
   bag_type: { id: string; name: string } | null;
@@ -75,10 +84,17 @@ function isImageUrl(url: string): boolean {
   return /\.(png|jpe?g|gif|webp|svg|bmp|avif)(\?|$)/i.test(url);
 }
 
-function OrderViewModal({ order }: { order: OrderWithDetails }) {
+function OrderViewModal({
+  order,
+  canEditPhotos,
+}: {
+  order: OrderWithDetails;
+  canEditPhotos: boolean;
+}) {
   const router = useRouter();
+  const confirm = useConfirm();
   const fmt = (v: string | null | undefined) =>
-    v ? new Date(v).toLocaleDateString("pt-PT") : "—";
+    v ? new Date(v).toLocaleDateString("pt-BR") : "—";
 
   const [photoUrls, setPhotoUrls] = useState<string[]>(
     order.production_photo_urls ?? [],
@@ -107,7 +123,7 @@ function OrderViewModal({ order }: { order: OrderWithDetails }) {
       }
       if (uploaded.length > 0) {
         const merged = [...photoUrls, ...uploaded];
-        const result = await updateOrder(order.id, { production_photo_urls: merged });
+        const result = await updateProductionPhotos(order.id, merged);
         if (result.success === false) {
           toast.error(result.error);
         } else {
@@ -120,6 +136,34 @@ function OrderViewModal({ order }: { order: OrderWithDetails }) {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
       if (cameraInputRef.current) cameraInputRef.current.value = "";
+    }
+  }
+
+  async function removePhoto(url: string, idx: number) {
+    const ok = await confirm({
+      title: "Remover esta foto do pedido?",
+      description:
+        "A foto deixa de aparecer no pedido, nas exportações e em Fotos e Artes.",
+      details: [
+        { label: "Pedido", value: order.oic ? `OIC ${order.oic}` : order.client?.name ?? "—" },
+        { label: "Foto", value: `${idx + 1} de ${photoUrls.length}` },
+      ],
+      confirmLabel: "Remover foto",
+    });
+    if (!ok) return;
+    const next = photoUrls.filter((u) => u !== url);
+    setIsUploading(true);
+    try {
+      const result = await updateProductionPhotos(order.id, next);
+      if (result.success === false) {
+        toast.error(result.error ?? "Não foi possível remover a foto.");
+        return;
+      }
+      setPhotoUrls(next);
+      router.refresh();
+      toast.success("Foto removida do pedido.");
+    } finally {
+      setIsUploading(false);
     }
   }
 
@@ -250,8 +294,20 @@ function OrderViewModal({ order }: { order: OrderWithDetails }) {
         {photoUrls.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {photoUrls.map((url, idx) => (
+              <div key={url} className="relative group">
+              {canEditPhotos && (
+                <button
+                  type="button"
+                  onClick={() => removePhoto(url, idx)}
+                  disabled={isUploading}
+                  className="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-destructive disabled:opacity-50"
+                  aria-label={`Remover foto ${idx + 1}`}
+                  title="Remover foto"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
               <a
-                key={url}
                 href={url}
                 target="_blank"
                 rel="noreferrer"
@@ -271,10 +327,12 @@ function OrderViewModal({ order }: { order: OrderWithDetails }) {
                   </div>
                 )}
               </a>
+              </div>
             ))}
           </div>
         )}
 
+        {canEditPhotos && (
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -284,7 +342,7 @@ function OrderViewModal({ order }: { order: OrderWithDetails }) {
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload className="mr-2 h-3.5 w-3.5" />
-            {isUploading ? "A enviar..." : "Adicionar foto"}
+            {isUploading ? "Enviando..." : "Adicionar foto"}
           </Button>
           <Button
             type="button"
@@ -297,6 +355,7 @@ function OrderViewModal({ order }: { order: OrderWithDetails }) {
             Tirar foto
           </Button>
         </div>
+        )}
       </div>
     </div>
   );
@@ -321,15 +380,59 @@ export const OrderActions = ({
   const canDelete = can(role, "orders.delete");
   const canProduce = can(role, "orders.production");
 
-  const handleDelete = () => {
-    if (!confirm("Tem a certeza que deseja apagar este pedido?")) return;
+  const confirm = useConfirm();
+  const orderDetails = [
+    { label: "Cliente", value: order.client?.name ?? "—" },
+    { label: "OIC", value: order.oic ?? "—" },
+    {
+      label: "Saca",
+      value: `${order.bag_type?.name ?? "—"} · ${order.weight?.name ?? "—"} kg`,
+    },
+    { label: "Quantidade", value: (order.quantity ?? 0).toLocaleString("pt-BR") },
+  ];
+
+  const handleDelete = async () => {
+    if (order.is_billed) {
+      toast.error(
+        "Pedido já cobrado. Volte a cobrança para pendente no Financeiro antes de excluir.",
+      );
+      return;
+    }
+    const ok = await confirm({
+      title: "Excluir pedido?",
+      description:
+        "O pedido vai para a Lixeira e a quantidade volta para o estoque. Um administrador pode restaurá-lo depois.",
+      details: orderDetails,
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await deleteOrder(order.id);
       if (result?.error) {
         toast.error(result.error);
         return;
       }
-      toast.success("Pedido apagado!");
+      toast.success("Pedido enviado para a Lixeira.");
+      router.refresh();
+    });
+  };
+
+  const handleReopen = async () => {
+    const ok = await confirm({
+      title: "Reabrir produção?",
+      description:
+        "O pedido volta para \"Pendente\" e a data de conclusão é apagada. As fotos são mantidas.",
+      details: orderDetails,
+      confirmLabel: "Reabrir produção",
+      variant: "default",
+    });
+    if (!ok) return;
+    startTransition(async () => {
+      const result = await reopenProduction(order.id);
+      if (!result.success) {
+        toast.error(result.error ?? "Não foi possível reabrir a produção.");
+        return;
+      }
+      toast.success("Produção reaberta.");
       router.refresh();
     });
   };
@@ -358,6 +461,12 @@ export const OrderActions = ({
               Concluir produção
             </DropdownMenuItem>
           )}
+          {isCompleted && canEdit && !order.is_billed && (
+            <DropdownMenuItem onClick={handleReopen}>
+              <RotateCcw className="mr-2 h-4 w-4" />
+              Reabrir produção
+            </DropdownMenuItem>
+          )}
           {canEdit && (
             <DropdownMenuItem onClick={() => setIsEditOpen(true)}>
               <Pencil className="mr-2 h-4 w-4" />
@@ -365,9 +474,9 @@ export const OrderActions = ({
             </DropdownMenuItem>
           )}
           {canDelete && (
-            <DropdownMenuItem onClick={handleDelete} className="text-red-600">
+            <DropdownMenuItem onClick={handleDelete} variant="destructive">
               <Trash className="mr-2 h-4 w-4" />
-              Apagar
+              Excluir
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -378,7 +487,7 @@ export const OrderActions = ({
           <DialogHeader>
             <DialogTitle>Detalhes do Pedido</DialogTitle>
           </DialogHeader>
-          <OrderViewModal order={order} />
+          <OrderViewModal order={order} canEditPhotos={canProduce} />
         </DialogContent>
       </Dialog>
 
@@ -404,6 +513,7 @@ export const OrderActions = ({
           </DialogHeader>
           <ProductionForm
             orderId={order.id}
+            initialPhotos={order.production_photo_urls ?? []}
             onSuccess={() => setIsProductionOpen(false)}
           />
         </DialogContent>

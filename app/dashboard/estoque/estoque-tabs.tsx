@@ -10,6 +10,7 @@ import {
   type LookupData,
 } from "./columns-movements";
 import type { ConsolidatedInventory } from "@/types/database";
+import { consolidatedExport, movementsExport } from "./export-config";
 
 type Tab = "consolidated" | "movements";
 
@@ -130,6 +131,7 @@ export function EstoqueTabs({
           columns={columnsConsolidated}
           data={consolidated}
           filters={consolidatedFilters}
+          exportConfig={consolidatedExport}
         />
       ) : (
         <DataTable
@@ -137,6 +139,7 @@ export function EstoqueTabs({
           data={movements}
           filters={movementsFilters}
           dateFilter={{ columnId: "movement_date", placeholder: "Filtrar por data" }}
+          exportConfig={movementsExport}
         />
       )}
     </div>

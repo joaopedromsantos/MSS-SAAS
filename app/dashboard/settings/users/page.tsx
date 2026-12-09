@@ -4,6 +4,8 @@ import { listUsers } from "@/actions/users";
 import { requireCapability, isAuthError } from "@/lib/auth/require-role";
 import { DataTable } from "./data-table";
 import { columns } from "./columns";
+import { ViewerRoleProvider } from "./update-role-dialog";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
 
 export default async function UsersPage() {
   try {
@@ -40,7 +42,7 @@ export default async function UsersPage() {
 }
 
 async function UsersTable() {
-  const result = await listUsers();
+  const [result, me] = await Promise.all([listUsers(), getCurrentUser()]);
 
   if (!result.success) {
     return (
@@ -50,5 +52,9 @@ async function UsersTable() {
     );
   }
 
-  return <DataTable columns={columns} data={result.data ?? []} />;
+  return (
+    <ViewerRoleProvider role={me?.role ?? "USER"}>
+      <DataTable columns={columns} data={result.data ?? []} />
+    </ViewerRoleProvider>
+  );
 }

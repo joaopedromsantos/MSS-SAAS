@@ -45,16 +45,19 @@ export async function getDashboardMetrics(): Promise<
         .select(
           "client_id, bag_type_id, weight_id, quantity, client:clients(name, logo_url), bag_type:bag_types(name), weight:weights(name)",
         )
+        .is("deleted_at", null)
         .gte("order_date", monthStart.toISOString()),
       supabase
         .from("orders")
         .select("id")
+        .is("deleted_at", null)
         .gte("delivery_date", todayStart.toISOString())
         .lte("delivery_date", todayEnd.toISOString())
         .is("delivered_at", null),
       supabase
         .from("orders")
         .select("quantity")
+        .is("deleted_at", null)
         .gte("production_completed_at", sevenDaysAgo.toISOString())
         .not("production_completed_at", "is", null),
     ]);

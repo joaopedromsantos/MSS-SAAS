@@ -10,18 +10,22 @@ import { createClient as createBrowserClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image-compression";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { format } from "date-fns";
 import { Label } from "@/components/ui/label";
 
 const STORAGE_BUCKET = "anexos_pedidos";
 
 interface ProductionFormProps {
   orderId: string;
+  /** Fotos que o pedido já tem — são mantidas ao concluir. */
+  initialPhotos?: string[];
   onSuccess?: () => void;
 }
 
+// Data de hoje no fuso local (toISOString usaria UTC e viraria o dia após as 21h).
 function todayDateInput(): string {
-  return new Date().toISOString().slice(0, 10);
+  return format(new Date(), "yyyy-MM-dd");
 }
 
 function toIsoDate(value: string): string | null {
@@ -29,19 +33,15 @@ function toIsoDate(value: string): string | null {
   return new Date(`${value}T00:00:00.000Z`).toISOString();
 }
 
-function pathFromPublicUrl(url: string): string | null {
-  const marker = `/${STORAGE_BUCKET}/`;
-  const idx = url.indexOf(marker);
-  if (idx === -1) return null;
-  return url.slice(idx + marker.length).split("?")[0];
-}
-
-export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
+export function ProductionForm({
+  orderId,
+  initialPhotos = [],
+  onSuccess,
+}: ProductionFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isUploading, setIsUploading] = useState(false);
-  const [removingUrl, setRemovingUrl] = useState<string | null>(null);
-  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [photoUrls, setPhotoUrls] = useState<string[]>(initialPhotos);
   const [completedDate, setCompletedDate] = useState<string>(todayDateInput());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -110,28 +110,14 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
     }
   }
 
-  async function handleRemovePhoto(url: string) {
-    setRemovingUrl(url);
-    try {
-      const path = pathFromPublicUrl(url);
-      if (path) {
-        const supabase = createBrowserClient();
-        const { error } = await supabase.storage
-          .from(STORAGE_BUCKET)
-          .remove([path]);
-        if (error) {
-          toast.error(`Erro ao remover foto: ${error.message}`);
-          return;
-        }
-      }
-      setPhotoUrls((prev) => prev.filter((u) => u !== url));
-      toast.success("Foto removida!");
-    } finally {
-      setRemovingUrl(null);
-    }
+  // Só tira a foto da lista; o arquivo continua no storage (nada é apagado)
+  // e a mudança só vale quando a produção for concluída.
+  function handleRemovePhoto(url: string) {
+    setPhotoUrls((prev) => prev.filter((u) => u !== url));
   }
 
   function onSubmit() {
@@ -154,7 +140,7 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
     });
   }
 
-  const disabled = isPending || isUploading || removingUrl !== null;
+  const disabled = isPending || isUploading;
 
   return (
     <div className="space-y-4">
@@ -165,11 +151,10 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
 
       <div className="space-y-2">
         <Label htmlFor="production-completed-date">Data da Conclusão</Label>
-        <Input
+        <DatePicker
           id="production-completed-date"
-          type="date"
           value={completedDate}
-          onChange={(e) => setCompletedDate(e.target.value)}
+          onChange={(v) => setCompletedDate(v || todayDateInput())}
           disabled={disabled}
         />
       </div>
@@ -207,7 +192,6 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
         {photoUrls.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {photoUrls.map((url) => {
-              const removing = removingUrl === url;
               return (
                 <div
                   key={url}
@@ -229,12 +213,12 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 w-full text-red-600 hover:text-red-700 text-xs"
+                    className="h-7 w-full text-destructive hover:text-destructive text-xs"
                     disabled={disabled}
                     onClick={() => handleRemovePhoto(url)}
                   >
                     <Trash2 className="mr-1 h-3 w-3" />
-                    {removing ? "A remover..." : "Remover"}
+                    Remover
                   </Button>
                 </div>
               );
@@ -251,7 +235,7 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload className="mr-2 h-4 w-4" />
-            {isUploading ? "A enviar..." : "Escolher arquivo"}
+            {isUploading ? "Enviando..." : "Escolher arquivo"}
           </Button>
           <Button
             type="button"
@@ -268,7 +252,7 @@ export function ProductionForm({ orderId, onSuccess }: ProductionFormProps) {
 
       <div className="flex justify-end pt-2">
         <Button type="button" onClick={onSubmit} disabled={disabled}>
-          {isPending ? "A concluir..." : "Concluir produção"}
+          {isPending ? "Concluindo..." : "Concluir produção"}
         </Button>
       </div>
     </div>

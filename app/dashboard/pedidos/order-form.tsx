@@ -15,6 +15,8 @@ import { compressImage } from "@/lib/image-compression";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { QuantityInput } from "@/components/ui/quantity-input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { format as formatDate } from "date-fns";
 import {
   Form,
   FormControl,
@@ -31,19 +33,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import { OIC_ERROR, OIC_REGEX, sanitizeOic } from "@/lib/oic";
+
 const STORAGE_BUCKET = "anexos_pedidos";
 
 const orderFormSchema = z.object({
   client_id: z.uuid("Selecione um cliente"),
   weight_id: z.uuid("Selecione um peso"),
   bag_type_id: z.uuid("Selecione um tipo de saca"),
-  oic: z.string().trim().optional().nullable(),
-  quantity: z.number().int().positive("Quantidade deve ser maior que 0"),
+  oic: z.string().trim().regex(OIC_REGEX, OIC_ERROR).optional().nullable(),
+  quantity: z.number({ error: "Informe a quantidade" }).int().positive("Quantidade deve ser maior que 0"),
   order_date: z.string().min(1, "Data do pedido é obrigatória"),
   delivery_date: z.string().optional().nullable(),
   email: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
   artwork_urls: z.array(z.string()),
+  production_completed_at: z.string().optional().nullable(),
+  delivered_at: z.string().optional().nullable(),
 });
 
 type OrderFormValues = z.infer<typeof orderFormSchema>;
@@ -61,6 +67,10 @@ type OrderFormInitialData = {
   notes: string | null;
   artwork_urls: string[];
   production_photo_urls: string[];
+  production_status?: "PENDING" | "COMPLETED";
+  production_completed_at?: string | null;
+  delivered_at?: string | null;
+  is_billed?: boolean;
 };
 
 interface OrderFormProps {
@@ -110,7 +120,6 @@ export function OrderForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isUploading, setIsUploading] = useState(false);
-  const [removingUrl, setRemovingUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photoFileInputRef = useRef<HTMLInputElement>(null);
   const photoCameraInputRef = useRef<HTMLInputElement>(null);
@@ -118,7 +127,8 @@ export function OrderForm({
     initialData?.production_photo_urls ?? [],
   );
 
-  const today = new Date().toISOString().slice(0, 10);
+  // Data de hoje no fuso local (toISOString usaria UTC e viraria o dia após as 21h).
+  const today = formatDate(new Date(), "yyyy-MM-dd");
 
   const form = useForm<OrderFormValues>({
     resolver: zodResolver(orderFormSchema),
@@ -134,13 +144,15 @@ export function OrderForm({
           email: initialData.email ?? "",
           notes: initialData.notes ?? "",
           artwork_urls: initialData.artwork_urls ?? [],
+          production_completed_at: toDateInputValue(initialData.production_completed_at),
+          delivered_at: toDateInputValue(initialData.delivered_at),
         }
       : {
           client_id: "",
           weight_id: "",
           bag_type_id: "",
           oic: "",
-          quantity: 1,
+          quantity: undefined as unknown as number,
           order_date: today,
           delivery_date: "",
           email: "",
@@ -220,30 +232,15 @@ export function OrderForm({
     }
   }
 
-  async function handleRemoveArtwork(url: string) {
-    setRemovingUrl(url);
-    try {
-      const path = pathFromPublicUrl(url);
-      if (path) {
-        const supabase = createBrowserClient();
-        const { error } = await supabase.storage
-          .from(STORAGE_BUCKET)
-          .remove([path]);
-        if (error) {
-          toast.error(`Erro ao remover arte: ${error.message}`);
-          return;
-        }
-      }
-      const current = form.getValues("artwork_urls") ?? [];
-      form.setValue(
-        "artwork_urls",
-        current.filter((u) => u !== url),
-        { shouldValidate: true },
-      );
-      toast.success("Arte removida!");
-    } finally {
-      setRemovingUrl(null);
-    }
+  // Remover só tira a arte do pedido; o arquivo continua no storage.
+  // A mudança só é gravada ao salvar — cancelar desfaz.
+  function handleRemoveArtwork(url: string) {
+    const current = form.getValues("artwork_urls") ?? [];
+    form.setValue(
+      "artwork_urls",
+      current.filter((u) => u !== url),
+      { shouldValidate: true },
+    );
   }
 
   async function handleProductionPhotoUpload(files: FileList) {
@@ -275,20 +272,8 @@ export function OrderForm({
     }
   }
 
-  async function handleRemoveProductionPhoto(url: string) {
-    setRemovingUrl(url);
-    try {
-      const path = pathFromPublicUrl(url);
-      if (path) {
-        const supabase = createBrowserClient();
-        const { error } = await supabase.storage.from(STORAGE_BUCKET).remove([path]);
-        if (error) { toast.error(`Erro ao remover foto: ${error.message}`); return; }
-      }
-      setProductionPhotoUrls((prev) => prev.filter((u) => u !== url));
-      toast.success("Foto removida!");
-    } finally {
-      setRemovingUrl(null);
-    }
+  function handleRemoveProductionPhoto(url: string) {
+    setProductionPhotoUrls((prev) => prev.filter((u) => u !== url));
   }
 
   function onSubmit(data: OrderFormValues) {
@@ -306,6 +291,13 @@ export function OrderForm({
           notes: data.notes?.trim() || null,
           artwork_urls: data.artwork_urls ?? [],
           ...(initialData?.id ? { production_photo_urls: productionPhotoUrls } : {}),
+          // Datas só editáveis quando o evento já aconteceu (concluído/entregue).
+          ...(initialData?.production_completed_at && data.production_completed_at
+            ? { production_completed_at: toIsoDate(data.production_completed_at) }
+            : {}),
+          ...(initialData?.delivered_at && data.delivered_at
+            ? { delivered_at: toIsoDate(data.delivered_at) }
+            : {}),
         };
 
         const isEdit = !!initialData?.id;
@@ -334,7 +326,7 @@ export function OrderForm({
             weight_id: data.weight_id,
             bag_type_id: data.bag_type_id,
             oic: "",
-            quantity: 1,
+            quantity: undefined as unknown as number,
             order_date: today,
             delivery_date: "",
             email: "",
@@ -351,11 +343,20 @@ export function OrderForm({
   }
 
   const artworkUrls = form.watch("artwork_urls") ?? [];
-  const disabled = isPending || isUploading || removingUrl !== null;
+  const disabled = isPending || isUploading;
+  // Pedido cobrado: cliente, peso, tipo e quantidade ficam travados.
+  const billedLock = !!initialData?.is_billed;
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {billedLock && (
+          <div className="rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+            <strong>Pedido já cobrado.</strong> Cliente, peso, tipo de saca e
+            quantidade não podem ser alterados. Para corrigir, volte a cobrança
+            para pendente no Financeiro.
+          </div>
+        )}
         <FormField
           control={form.control}
           name="client_id"
@@ -364,7 +365,7 @@ export function OrderForm({
               <FormLabel>Cliente</FormLabel>
               <Select onValueChange={field.onChange} defaultValue={field.value}>
                 <FormControl>
-                  <SelectTrigger className="w-full" disabled={disabled}>
+                  <SelectTrigger className="w-full" disabled={disabled || billedLock}>
                     <SelectValue placeholder="Selecionar cliente" />
                   </SelectTrigger>
                 </FormControl>
@@ -393,7 +394,7 @@ export function OrderForm({
                   defaultValue={field.value}
                 >
                   <FormControl>
-                    <SelectTrigger className="w-full" disabled={disabled}>
+                    <SelectTrigger className="w-full" disabled={disabled || billedLock}>
                       <SelectValue placeholder="Selecionar" />
                     </SelectTrigger>
                   </FormControl>
@@ -421,7 +422,7 @@ export function OrderForm({
                   defaultValue={field.value}
                 >
                   <FormControl>
-                    <SelectTrigger className="w-full" disabled={disabled}>
+                    <SelectTrigger className="w-full" disabled={disabled || billedLock}>
                       <SelectValue placeholder="Selecionar" />
                     </SelectTrigger>
                   </FormControl>
@@ -453,7 +454,7 @@ export function OrderForm({
                     onBlur={field.onBlur}
                     name={field.name}
                     ref={field.ref}
-                    disabled={disabled}
+                    disabled={disabled || billedLock}
                   />
                 </FormControl>
                 <FormMessage />
@@ -474,10 +475,12 @@ export function OrderForm({
                 </FormLabel>
                 <FormControl>
                   <Input
-                    placeholder="Ex: 12345"
+                    placeholder="Ex: 002/8790/2324"
+                    autoComplete="off"
                     disabled={disabled}
                     {...field}
                     value={field.value ?? ""}
+                    onChange={(e) => field.onChange(sanitizeOic(e.target.value))}
                   />
                 </FormControl>
                 <FormMessage />
@@ -494,11 +497,12 @@ export function OrderForm({
               <FormItem>
                 <FormLabel>Data do Pedido</FormLabel>
                 <FormControl>
-                  <Input
-                    type="date"
+                  <DatePicker
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    ref={field.ref}
                     disabled={disabled}
-                    {...field}
-                    value={field.value ?? ""}
                   />
                 </FormControl>
                 <FormMessage />
@@ -518,11 +522,12 @@ export function OrderForm({
                   </span>
                 </FormLabel>
                 <FormControl>
-                  <Input
-                    type="date"
-                    disabled={disabled}
-                    {...field}
-                    value={field.value ?? ""}
+                  <DatePicker
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                    disabled={disabled} clearable
                   />
                 </FormControl>
                 <FormMessage />
@@ -530,6 +535,53 @@ export function OrderForm({
             )}
           />
         </div>
+
+        {(initialData?.production_completed_at || initialData?.delivered_at) && (
+          <div className="grid grid-cols-2 gap-4">
+            {initialData?.production_completed_at && (
+              <FormField
+                control={form.control}
+                name="production_completed_at"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Data da Conclusão</FormLabel>
+                    <FormControl>
+                      <DatePicker
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                        disabled={disabled}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {initialData?.delivered_at && (
+              <FormField
+                control={form.control}
+                name="delivered_at"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Data da Entrega (realizada)</FormLabel>
+                    <FormControl>
+                      <DatePicker
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                        disabled={disabled}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </div>
+        )}
 
         <FormField
           control={form.control}
@@ -604,7 +656,6 @@ export function OrderForm({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {artworkUrls.map((url) => {
                 const isImage = isImageUrl(url);
-                const removing = removingUrl === url;
                 return (
                   <div
                     key={url}
@@ -645,7 +696,7 @@ export function OrderForm({
                       onClick={() => handleRemoveArtwork(url)}
                     >
                       <Trash2 className="mr-1 h-3 w-3" />
-                      {removing ? "A remover..." : "Remover"}
+                      Remover
                     </Button>
                   </div>
                 );
@@ -662,7 +713,7 @@ export function OrderForm({
           >
             <Upload className="mr-2 h-4 w-4" />
             {isUploading
-              ? "A enviar..."
+              ? "Enviando..."
               : artworkUrls.length === 0
                 ? "Enviar arte(s)"
                 : "Adicionar mais"}
@@ -699,7 +750,6 @@ export function OrderForm({
             {productionPhotoUrls.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {productionPhotoUrls.map((url) => {
-                  const removing = removingUrl === url;
                   return (
                     <div key={url} className="rounded-md border bg-muted/30 p-2 space-y-2">
                       <a href={url} target="_blank" rel="noreferrer">
@@ -720,7 +770,7 @@ export function OrderForm({
                         onClick={() => handleRemoveProductionPhoto(url)}
                       >
                         <Trash2 className="mr-1 h-3 w-3" />
-                        {removing ? "A remover..." : "Remover"}
+                        Remover
                       </Button>
                     </div>
                   );
@@ -737,7 +787,7 @@ export function OrderForm({
                 onClick={() => photoFileInputRef.current?.click()}
               >
                 <Upload className="mr-2 h-4 w-4" />
-                {isUploading ? "A enviar..." : "Adicionar foto"}
+                {isUploading ? "Enviando..." : "Adicionar foto"}
               </Button>
               <Button
                 type="button"
@@ -756,7 +806,7 @@ export function OrderForm({
         <div className="flex justify-end pt-2">
           <Button type="submit" disabled={disabled}>
             {isPending
-              ? "A guardar..."
+              ? "Salvando..."
               : initialData
                 ? "Guardar alterações"
                 : "Criar pedido"}

@@ -1,5 +1,6 @@
 "use server";
 
+import { softDeleteRecord, restoreRecord } from "@/lib/soft-delete";
 import { createClient as createSupabaseClient } from "@/lib/supabase/server";
 import { createClientSchema, updateClientSchema } from "@/lib/validations";
 import type { Client } from "@/types/database";
@@ -19,6 +20,7 @@ export async function getClients(): Promise<ActionResult<Client[]>> {
     const { data, error } = await supabase
       .from("clients")
       .select("*")
+      .is("deleted_at", null)
       .order("name", { ascending: true });
     if (error) return { success: false, error: error.message };
     return { success: true, data: data || [] };
@@ -101,28 +103,11 @@ export async function updateClient(id: string, input: unknown): Promise<ActionRe
   }
 }
 
+/** Exclusão lógica: o registro vai para a Lixeira e pode ser restaurado. */
 export async function deleteClient(id: string): Promise<ActionResult<void>> {
-  const denied = await gate("settings.manage");
-  if (denied) return denied;
+  return softDeleteRecord("clients", id);
+}
 
-  try {
-    const supabase = await createSupabaseClient();
-
-    const { data: before } = await supabase.from("clients").select("*").eq("id", id).single();
-
-    const { error } = await supabase.from("clients").delete().eq("id", id);
-
-    if (error) {
-      void log({ action: "DELETE", entity: "clients", record_id: id, status: "FAILED", metadata: { error: error.message } });
-      return { success: false, error: error.message };
-    }
-
-    void log({ action: "DELETE", entity: "clients", record_id: id, metadata: { before } });
-    revalidatePath("/");
-    return { success: true };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "An unexpected error occurred";
-    void log({ action: "DELETE", entity: "clients", record_id: id, status: "FAILED", metadata: { error: msg } });
-    return { success: false, error: msg };
-  }
+export async function restoreClient(id: string): Promise<ActionResult<void>> {
+  return restoreRecord("clients", id);
 }
